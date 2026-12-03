@@ -1,0 +1,384 @@
+[
+  {
+    "id": "1495719",
+    "slug": "cs2-fal2-1win-2026-12-03",
+    "title": "Counter-Strike: Team Falcons vs 1WIN (BO3) - PGL Major Singapore Stage 3",
+    "tags": [
+      {
+        "id": "64",
+        "label": "Esports",
+        "slug": "esports"
+      },
+      {
+        "id": "100780",
+        "label": "counter strike 2",
+        "slug": "counter-strike-2"
+      },
+      {
+        "id": "100639",
+        "label": "Games",
+        "slug": "games"
+      },
+      {
+        "id": "1",
+        "label": "Sports",
+        "slug": "sports"
+      },
+      {
+        "id": "106580",
+        "label": "PGL Major Singapore 2026",
+        "slug": "pgl-major-singapore-2026"
+      },
+      {
+        "id": "106372",
+        "label": "Swiss Stage",
+        "slug": "swiss-stage"
+      },
+      {
+        "id": "106585",
+        "label": "Stage 3",
+        "slug": "stage-3"
+      },
+      {
+        "id": "106374",
+        "label": "Swiss Round 2",
+        "slug": "swiss-round-2"
+      }
+    ],
+    "teams": [
+      {
+        "id": 172674,
+        "name": "Team Falcons",
+        "league": "csgo",
+        "ordering": "home",
+        "abbreviation": "fal2"
+      },
+      {
+        "id": 175933,
+        "name": "1WIN",
+        "league": "csgo",
+        "ordering": "away",
+        "abbreviation": "1win"
+      }
+    ],
+    "active": true,
+    "archived": false,
+    "closed": false,
+    "startTime": "2026-12-03T09:00:00Z",
+    "endDate": "2026-12-03T15:00:00Z",
+    "startDate": "2026-12-02T15:25:58Z",
+    "eventDate": "2026-12-03",
+    "eventMetadata": {
+      "context_requires_regen": true,
+      "league": "PGL Major",
+      "leagueTier": "1",
+      "originalStart": "2026-12-03T11:30:00.000Z",
+      "pandascoreMatchId": 1817156,
+      "serie": "Singapore",
+      "tournament": "Stage 3"
+    },
+    "seriesSlug": "counter-strike",
+    "version": "v1",
+    "updatedAt": "2026-12-03T06:59:58.333883Z",
+    "sport": {
+      "id": 37,
+      "sport": "cs2",
+      "name": "CS2",
+      "image": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/cs2.png",
+      "resolution": "https://hltv.org",
+      "ordering": "home",
+      "tags": "1,64,100780,100639",
+      "primaryTagId": 100780,
+      "series": "10310",
+      "createdAt": "2025-11-07T21:05:17.813558Z"
+    },
+    "markets": [
+      {
+        "id": "7536681",
+        "conditionId": "0x857283bce2dc6a7bec9676906c384d6389d3f253e14580acd7cc2c2aa1211195",
+        "slug": "cs2-fal2-1win-2026-12-03",
+        "version": "v1",
+        "question": "Counter-Strike: Team Falcons vs 1WIN (BO3) - PGL Major Singapore Stage 3",
+        "groupItemTitle": "Match Winner",
+        "sportsMarketType": "moneyline",
+        "gameStartTime": "2026-12-03 09:00:00+00",
+        "eventStartTime": "2026-12-03T09:00:00Z",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "archived": false,
+        "enableOrderBook": true,
+        "outcomePrices": "[\"0.745\", \"0.255\"]",
+        "outcomes": "[\"Team Falcons\", \"1WIN\"]",
+        "clobTokenIds": "[\"92176141013484921381260582856025342819250932326882721943639826496558446542744\", \"22120425954215938025941124585566872151263138892626217307348827414273337491391\"]",
+        "positionIds": [
+          "695833698077762827211952323623384412880151559382088104411652940816342581248",
+          "695833698077762827211952323623384412880151559382088104411652940816342581249"
+        ],
+        "updatedAt": "2026-12-03T06:59:46.184636Z",
+        "liquidityNum": 584396.8949,
+        "volumeNum": 88194.39304700002,
+        "volume": "88194.39304700002",
+        "liquidity": "584396.8949",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.05,
+          "takerOnly": true,
+          "rebateRate": 0.15
+        },
+        "feesEnabled": true,
+        "lastTradePrice": 0.75,
+        "description": "This market refers to the Counter-Strike Round 2 match between Team Falcons and 1WIN in the PGL Major Singapore Stage 3, initially scheduled for December 3, 2026 at 6:30 AM ET.\n\nThis market will resolve to \"Team Falcons\" if Team Falcons win the match against 1WIN.\n\nThis market will resolve to \"1WIN\" if 1WIN win the match against Team Falcons.\n\nIf the match ends in a tie, or is canceled or forfeited before it begins (including by disqualification), this market will resolve to 50-50.\n\nIf the match is postponed, it must be rescheduled to a start time on or before December 17, 2026 at 11:59 PM ET (14 calendar days after the originally scheduled start of December 3, 2026 at 6:30 AM ET). If, by that deadline, the most recently announced rescheduled start time is on or before the deadline, this market resolves based on the result of the match as played. Otherwise, this market resolves 50-50, regardless of whether the match is subsequently played.\n\nIf the match is suspended after it begins and is not completed by that deadline, this market will resolve 50-50.\n\nThe match is considered to have begun once live play begins in its first map or game. A round forced live because a team did not ready up within the allotted time counts as live play.\n\nIf the match begins but is not completed, and one team wins due to the opponent’s forfeiture, disqualification, or walkover, this market will resolve to the team who wins, unless the forfeiture or disqualification is because of an integrity violation or an ineligible player or roster, in which case this market will resolve 50-50.\n\nThe primary resolution source for this market will be final results published by the tournament administrator. Server or match platforms do not qualify as tournament administrators. If the tournament administrator has not published final results within 2 hours after the conclusion of the match, this market will resolve based on official information from https://hltv.org, or, if https://hltv.org has not published final results, a consensus of credible sources, including video evidence.\n\nResults are considered final when the tournament administrator publishes final results or, if it has not done so within 2 hours after the conclusion of the match, the publication of results through qualifying sources as described above. Any result, disqualification, void, or other ruling announced by the tournament administrator after the result is finalized will not be considered.\n\nIn cases where a team’s listed name includes minor discrepancies from the resolution source, this market will resolve based on the underlying real-world match rather than exact name matching. Recognizable abbreviations, alternate or erroneous spellings, sponsor tags, affiliate or academy designations, regional identifiers, and minor formatting differences will be treated as referring to the same team, provided the intended team can be clearly and uniquely identified within the relevant competition. If a listed team name has no reasonable connection to any participating team, or if it matches or could reasonably refer to another team in the same competition such that the intended team cannot be unambiguously determined, this market will resolve 50-50."
+      },
+      {
+        "id": "7536679",
+        "conditionId": "0x567adef863ce3afb447978be69c6a45a467f57650c1f0dd91817fe5c7840af05",
+        "slug": "cs2-fal2-1win-2026-12-03-game1",
+        "version": "v1",
+        "question": "Counter-Strike: Team Falcons vs 1WIN - Map 1 Winner",
+        "groupItemTitle": "Map 1 Winner",
+        "sportsMarketType": "child_moneyline",
+        "gameStartTime": "2026-12-03 09:00:00+00",
+        "eventStartTime": "2026-12-03T09:00:00Z",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "archived": false,
+        "enableOrderBook": true,
+        "outcomePrices": "[\"0.645\", \"0.355\"]",
+        "outcomes": "[\"Team Falcons\", \"1WIN\"]",
+        "clobTokenIds": "[\"12892961450093506374540200078611031539743157220090111517974876964300050708022\", \"16088394658567735189359170191856008965271802810778613582006516328723848808048\"]",
+        "positionIds": [
+          "576871021060683609351887636877220934384019341760392706190516718260910555136",
+          "576871021060683609351887636877220934384019341760392706190516718260910555137"
+        ],
+        "updatedAt": "2026-12-03T06:59:46.184636Z",
+        "liquidityNum": 117789.2618,
+        "volumeNum": 573.355326,
+        "volume": "573.355326",
+        "liquidity": "117789.2618",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.05,
+          "takerOnly": true,
+          "rebateRate": 0.15
+        },
+        "feesEnabled": true,
+        "lastTradePrice": 0.65,
+        "description": "This market refers to the Counter-Strike Round 2 match between Team Falcons and 1WIN in the PGL Major Singapore Stage 3, initially scheduled for December 3, 2026 at 6:30 AM ET.\n\nThis market will resolve to \"Team Falcons\" if Team Falcons win Map 1 against 1WIN.\n\nThis market will resolve to \"1WIN\" if 1WIN win Map 1 against Team Falcons.\n\nIf Map 1 is not played, including because the match is canceled or forfeited before it begins (including by disqualification) or is decided before Map 1, this market will resolve to 50-50.\n\nIf the match is postponed, it must be rescheduled to a start time on or before December 17, 2026 at 11:59 PM ET (14 calendar days after the originally scheduled start of December 3, 2026 at 6:30 AM ET). If, by that deadline, the most recently announced rescheduled start time is on or before the deadline, this market resolves based on the result of the match as played. Otherwise, this market resolves 50-50, regardless of whether the match is subsequently played.\n\nIf Map 1 is suspended after it begins and is not completed by that deadline, this market will resolve 50-50.\n\nMap 1 is considered to have begun once live play begins in Map 1. A round forced live because a team did not ready up within the allotted time counts as live play.\n\nIf Map 1 begins but is not completed, and one team wins Map 1 due to the opponent’s forfeiture, disqualification, or walkover, this market will resolve to the team who wins Map 1, unless the forfeiture or disqualification is because of an integrity violation or an ineligible player or roster, in which case this market will resolve 50-50. A forfeiture or disqualification after Map 1 is completed does not change this market.\n\nThe primary resolution source for this market will be final results published by the tournament administrator. Server or match platforms do not qualify as tournament administrators. If the tournament administrator has not published final results within 2 hours after the conclusion of the match, this market will resolve based on official information from https://hltv.org, or, if https://hltv.org has not published final results, a consensus of credible sources, including video evidence.\n\nResults are considered final when the tournament administrator publishes final results or, if it has not done so within 2 hours after the conclusion of the match, the publication of results through qualifying sources as described above. Any result, disqualification, void, or other ruling announced by the tournament administrator after the result is finalized will not be considered.\n\nIn cases where a team’s listed name includes minor discrepancies from the resolution source, this market will resolve based on the underlying real-world match rather than exact name matching. Recognizable abbreviations, alternate or erroneous spellings, sponsor tags, affiliate or academy designations, regional identifiers, and minor formatting differences will be treated as referring to the same team, provided the intended team can be clearly and uniquely identified within the relevant competition. If a listed team name has no reasonable connection to any participating team, or if it matches or could reasonably refer to another team in the same competition such that the intended team cannot be unambiguously determined, this market will resolve 50-50."
+      },
+      {
+        "id": "7536682",
+        "conditionId": "0x4cb10f74f59baf1dbf26878fdb7cd0eb11c98b28947bf15817550ac63cd89fc8",
+        "slug": "cs2-fal2-1win-2026-12-03-total-games-2pt5",
+        "version": "v1",
+        "question": "Games Total: O/U 2.5",
+        "groupItemTitle": "O/U 2.5 Games",
+        "sportsMarketType": "totals",
+        "gameStartTime": "2026-12-03 09:00:00+00",
+        "eventStartTime": "2026-12-03T09:00:00Z",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "archived": false,
+        "enableOrderBook": true,
+        "outcomePrices": "[\"0.425\", \"0.575\"]",
+        "outcomes": "[\"Over\", \"Under\"]",
+        "clobTokenIds": "[\"70754946241548184669550700330971539959589595515004381489681801971039106213223\", \"40552011797945708158791592008818826809129880924681055873243117220902250543249\"]",
+        "positionIds": [
+          "483740251406365062920568739718190255048064925085507811478615459832931549184",
+          "483740251406365062920568739718190255048064925085507811478615459832931549185"
+        ],
+        "updatedAt": "2026-12-03T06:59:46.184636Z",
+        "liquidityNum": 54961.8323,
+        "volumeNum": 495.660211,
+        "volume": "495.660211",
+        "liquidity": "54961.8323",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.05,
+          "takerOnly": true,
+          "rebateRate": 0.15
+        },
+        "feesEnabled": true,
+        "lastTradePrice": 0.42,
+        "description": "This market refers to the Counter-Strike Round 2 match between Team Falcons and 1WIN in the PGL Major Singapore Stage 3, initially scheduled for December 3, 2026 at 6:30 AM ET.\n\nThis market will resolve to \"Over\" if Team Falcons and 1WIN play 3 or more maps in this match.\n\nIf fewer than 3 maps are played, this market will resolve to \"Under\".\n\nIf the match ends in a tie, or is canceled or forfeited before it begins (including by disqualification), this market will resolve to 50-50.\n\nIf the match is postponed, it must be rescheduled to a start time on or before December 17, 2026 at 11:59 PM ET (14 calendar days after the originally scheduled start of December 3, 2026 at 6:30 AM ET). If, by that deadline, the most recently announced rescheduled start time is on or before the deadline, this market resolves based on the result of the match as played. Otherwise, this market resolves 50-50, regardless of whether the match is subsequently played.\n\nIf the match is suspended after it begins and is not completed by that deadline, this market will resolve 50-50.\n\nThe match is considered to have begun once live play begins in its first map or game. A round forced live because a team did not ready up within the allotted time counts as live play.\n\nIf the match begins but is not completed, and one team wins due to the opponent’s forfeiture, disqualification, or walkover, all remaining maps needed to decide the match, including a map in progress, will count as won by that team, unless the forfeiture or disqualification is because of an integrity violation or an ineligible player or roster, in which case this market will resolve 50-50.\n\nThe primary resolution source for this market will be final results published by the tournament administrator. Server or match platforms do not qualify as tournament administrators. If the tournament administrator has not published final results within 2 hours after the conclusion of the match, this market will resolve based on official information from https://hltv.org, or, if https://hltv.org has not published final results, a consensus of credible sources, including video evidence.\n\nResults are considered final when the tournament administrator publishes final results or, if it has not done so within 2 hours after the conclusion of the match, the publication of results through qualifying sources as described above. Any result, disqualification, void, or other ruling announced by the tournament administrator after the result is finalized will not be considered.\n\nIn cases where a team’s listed name includes minor discrepancies from the resolution source, this market will resolve based on the underlying real-world match rather than exact name matching. Recognizable abbreviations, alternate or erroneous spellings, sponsor tags, affiliate or academy designations, regional identifiers, and minor formatting differences will be treated as referring to the same team, provided the intended team can be clearly and uniquely identified within the relevant competition. If a listed team name has no reasonable connection to any participating team, or if it matches or could reasonably refer to another team in the same competition such that the intended team cannot be unambiguously determined, this market will resolve 50-50."
+      }
+    ]
+  },
+  {
+    "id": "1498934",
+    "slug": "cs2-withou-dtn1-2026-12-04",
+    "title": "Counter-Strike: Without a Roof vs Detonate (BO3) - CROSSFIRE Playoffs",
+    "tags": [
+      {
+        "id": "64",
+        "label": "Esports",
+        "slug": "esports"
+      },
+      {
+        "id": "100780",
+        "label": "counter strike 2",
+        "slug": "counter-strike-2"
+      },
+      {
+        "id": "100639",
+        "label": "Games",
+        "slug": "games"
+      },
+      {
+        "id": "1",
+        "label": "Sports",
+        "slug": "sports"
+      }
+    ],
+    "teams": [
+      {
+        "id": 3287042,
+        "name": "Without a Roof",
+        "league": "csgo",
+        "ordering": "home",
+        "abbreviation": "withou"
+      },
+      {
+        "id": 173330,
+        "name": "Detonate",
+        "league": "csgo",
+        "ordering": "away",
+        "abbreviation": "dtn1"
+      }
+    ],
+    "active": true,
+    "archived": false,
+    "closed": false,
+    "startTime": "2026-12-05T01:00:00Z",
+    "endDate": "2026-12-05T07:00:00Z",
+    "startDate": "2026-12-03T05:05:41Z",
+    "eventDate": "2026-12-04",
+    "eventMetadata": {
+      "league": "CROSSFIRE",
+      "leagueTier": "5",
+      "originalStart": "2026-12-05T01:00:00.000Z",
+      "pandascoreMatchId": 1822932,
+      "tournament": "Playoffs"
+    },
+    "seriesSlug": "counter-strike",
+    "version": "v2",
+    "updatedAt": "2026-12-03T06:59:58.333883Z",
+    "sport": {
+      "id": 37,
+      "sport": "cs2",
+      "name": "CS2",
+      "image": "https://polymarket-upload.s3.us-east-2.amazonaws.com/league-icons/cs2.png",
+      "resolution": "https://hltv.org",
+      "ordering": "home",
+      "tags": "1,64,100780,100639",
+      "primaryTagId": 100780,
+      "series": "10310",
+      "createdAt": "2025-11-07T21:05:17.813558Z"
+    },
+    "markets": [
+      {
+        "id": "7552284",
+        "conditionId": "0x01810ff4cf8d068dc7521de1d908b695eb000000000000000000000000000000",
+        "slug": "cs2-withou-dtn1-2026-12-04",
+        "version": "v2",
+        "question": "Counter-Strike: Without a Roof vs Detonate (BO3) - CROSSFIRE Playoffs",
+        "groupItemTitle": "Match Winner",
+        "sportsMarketType": "moneyline",
+        "gameStartTime": "2026-12-05 01:00:00+00",
+        "eventStartTime": "2026-12-05T01:00:00Z",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "archived": false,
+        "enableOrderBook": true,
+        "outcomePrices": "[\"0.5\", \"0.5\"]",
+        "outcomes": "[\"Without a Roof\", \"Detonate\"]",
+        "clobTokenIds": "[\"680346246219525552726342382823271421758368304247356646412353644631131422720\", \"680346246219525552726342382823271421758368304247356646412353644631131422721\"]",
+        "positionIds": [
+          "680346246219525552726342382823271421758368304247356646412353644631131422720",
+          "680346246219525552726342382823271421758368304247356646412353644631131422721"
+        ],
+        "updatedAt": "2026-12-03T06:59:46.184636Z",
+        "liquidityNum": 142.8651,
+        "liquidity": "142.8651",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.05,
+          "takerOnly": true,
+          "rebateRate": 0.15
+        },
+        "feesEnabled": true,
+        "description": "This market refers to the Counter-Strike Lower Bracket Quarterfinal 2 match between Without a Roof and Detonate in the CROSSFIRE Playoffs, initially scheduled for December 4, 2026 at 8:00 PM ET.\n\nThis market will resolve to \"Without a Roof\" if Without a Roof win the match against Detonate.\n\nThis market will resolve to \"Detonate\" if Detonate win the match against Without a Roof.\n\nIf the match ends in a tie, or is canceled or forfeited before it begins (including by disqualification), this market will resolve to 50-50.\n\nIf the match is postponed, it must be rescheduled to a start time on or before December 18, 2026 at 11:59 PM ET (14 calendar days after the originally scheduled start of December 4, 2026 at 8:00 PM ET). If, by that deadline, the most recently announced rescheduled start time is on or before the deadline, this market resolves based on the result of the match as played. Otherwise, this market resolves 50-50, regardless of whether the match is subsequently played.\n\nIf the match is suspended after it begins and is not completed by that deadline, this market will resolve 50-50.\n\nThe match is considered to have begun once live play begins in its first map or game. A round forced live because a team did not ready up within the allotted time counts as live play.\n\nIf the match begins but is not completed, and one team wins due to the opponent’s forfeiture, disqualification, or walkover, this market will resolve to the team who wins, unless the forfeiture or disqualification is because of an integrity violation or an ineligible player or roster, in which case this market will resolve 50-50.\n\nThe primary resolution source for this market will be final results published by the tournament administrator. Server or match platforms do not qualify as tournament administrators. If the tournament administrator has not published final results within 2 hours after the conclusion of the match, this market will resolve based on official information from https://hltv.org, or, if https://hltv.org has not published final results, a consensus of credible sources, including video evidence.\n\nResults are considered final when the tournament administrator publishes final results or, if it has not done so within 2 hours after the conclusion of the match, the publication of results through qualifying sources as described above. Any result, disqualification, void, or other ruling announced by the tournament administrator after the result is finalized will not be considered.\n\nIn cases where a team’s listed name includes minor discrepancies from the resolution source, this market will resolve based on the underlying real-world match rather than exact name matching. Recognizable abbreviations, alternate or erroneous spellings, sponsor tags, affiliate or academy designations, regional identifiers, and minor formatting differences will be treated as referring to the same team, provided the intended team can be clearly and uniquely identified within the relevant competition. If a listed team name has no reasonable connection to any participating team, or if it matches or could reasonably refer to another team in the same competition such that the intended team cannot be unambiguously determined, this market will resolve 50-50."
+      },
+      {
+        "id": "7552282",
+        "conditionId": "0x01a0e70fc07bb8ad725dff30f94203a04b000000000000000000000000000000",
+        "slug": "cs2-withou-dtn1-2026-12-04-game1",
+        "version": "v2",
+        "question": "Counter-Strike: Without a Roof vs Detonate - Map 1 Winner",
+        "groupItemTitle": "Map 1 Winner",
+        "sportsMarketType": "child_moneyline",
+        "gameStartTime": "2026-12-05 01:00:00+00",
+        "eventStartTime": "2026-12-05T01:00:00Z",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "archived": false,
+        "enableOrderBook": true,
+        "outcomePrices": "[\"0.5\", \"0.5\"]",
+        "outcomes": "[\"Without a Roof\", \"Detonate\"]",
+        "clobTokenIds": "[\"736603107023972539444771892094103559863773078847610479658013143843211313152\", \"736603107023972539444771892094103559863773078847610479658013143843211313153\"]",
+        "positionIds": [
+          "736603107023972539444771892094103559863773078847610479658013143843211313152",
+          "736603107023972539444771892094103559863773078847610479658013143843211313153"
+        ],
+        "updatedAt": "2026-12-03T05:33:32.507985Z",
+        "liquidityNum": 75.7998,
+        "liquidity": "75.7998",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.05,
+          "takerOnly": true,
+          "rebateRate": 0.15
+        },
+        "feesEnabled": true,
+        "description": "This market refers to the Counter-Strike Lower Bracket Quarterfinal 2 match between Without a Roof and Detonate in the CROSSFIRE Playoffs, initially scheduled for December 4, 2026 at 8:00 PM ET.\n\nThis market will resolve to \"Without a Roof\" if Without a Roof win Map 1 against Detonate.\n\nThis market will resolve to \"Detonate\" if Detonate win Map 1 against Without a Roof.\n\nIf Map 1 is not played, including because the match is canceled or forfeited before it begins (including by disqualification) or is decided before Map 1, this market will resolve to 50-50.\n\nIf the match is postponed, it must be rescheduled to a start time on or before December 18, 2026 at 11:59 PM ET (14 calendar days after the originally scheduled start of December 4, 2026 at 8:00 PM ET). If, by that deadline, the most recently announced rescheduled start time is on or before the deadline, this market resolves based on the result of the match as played. Otherwise, this market resolves 50-50, regardless of whether the match is subsequently played.\n\nIf Map 1 is suspended after it begins and is not completed by that deadline, this market will resolve 50-50.\n\nMap 1 is considered to have begun once live play begins in Map 1. A round forced live because a team did not ready up within the allotted time counts as live play.\n\nIf Map 1 begins but is not completed, and one team wins Map 1 due to the opponent’s forfeiture, disqualification, or walkover, this market will resolve to the team who wins Map 1, unless the forfeiture or disqualification is because of an integrity violation or an ineligible player or roster, in which case this market will resolve 50-50. A forfeiture or disqualification after Map 1 is completed does not change this market.\n\nThe primary resolution source for this market will be final results published by the tournament administrator. Server or match platforms do not qualify as tournament administrators. If the tournament administrator has not published final results within 2 hours after the conclusion of the match, this market will resolve based on official information from https://hltv.org, or, if https://hltv.org has not published final results, a consensus of credible sources, including video evidence.\n\nResults are considered final when the tournament administrator publishes final results or, if it has not done so within 2 hours after the conclusion of the match, the publication of results through qualifying sources as described above. Any result, disqualification, void, or other ruling announced by the tournament administrator after the result is finalized will not be considered.\n\nIn cases where a team’s listed name includes minor discrepancies from the resolution source, this market will resolve based on the underlying real-world match rather than exact name matching. Recognizable abbreviations, alternate or erroneous spellings, sponsor tags, affiliate or academy designations, regional identifiers, and minor formatting differences will be treated as referring to the same team, provided the intended team can be clearly and uniquely identified within the relevant competition. If a listed team name has no reasonable connection to any participating team, or if it matches or could reasonably refer to another team in the same competition such that the intended team cannot be unambiguously determined, this market will resolve 50-50."
+      },
+      {
+        "id": "7552285",
+        "conditionId": "0x016a02487b2604442491c54efe25aa3d0c000000000000000000000000000000",
+        "slug": "cs2-withou-dtn1-2026-12-04-total-games-2pt5",
+        "version": "v2",
+        "question": "Games Total: O/U 2.5",
+        "groupItemTitle": "O/U 2.5 Games",
+        "sportsMarketType": "totals",
+        "gameStartTime": "2026-12-05 01:00:00+00",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "archived": false,
+        "enableOrderBook": true,
+        "outcomePrices": "[\"0.5\", \"0.5\"]",
+        "outcomes": "[\"Over\", \"Under\"]",
+        "clobTokenIds": "[\"639614395027679767301653738582005340524733987827554755834204052463732916224\", \"639614395027679767301653738582005340524733987827554755834204052463732916225\"]",
+        "positionIds": [
+          "639614395027679767301653738582005340524733987827554755834204052463732916224",
+          "639614395027679767301653738582005340524733987827554755834204052463732916225"
+        ],
+        "updatedAt": "2026-12-03T05:33:32.507985Z",
+        "liquidityNum": 2.4,
+        "liquidity": "2.4",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.05,
+          "takerOnly": true,
+          "rebateRate": 0.15
+        },
+        "feesEnabled": true,
+        "description": "This market refers to the Counter-Strike Lower Bracket Quarterfinal 2 match between Without a Roof and Detonate in the CROSSFIRE Playoffs, initially scheduled for December 4, 2026 at 8:00 PM ET.\n\nThis market will resolve to \"Over\" if Without a Roof and Detonate play 3 or more maps in this match.\n\nIf fewer than 3 maps are played, this market will resolve to \"Under\".\n\nIf the match ends in a tie, or is canceled or forfeited before it begins (including by disqualification), this market will resolve to 50-50.\n\nIf the match is postponed, it must be rescheduled to a start time on or before December 18, 2026 at 11:59 PM ET (14 calendar days after the originally scheduled start of December 4, 2026 at 8:00 PM ET). If, by that deadline, the most recently announced rescheduled start time is on or before the deadline, this market resolves based on the result of the match as played. Otherwise, this market resolves 50-50, regardless of whether the match is subsequently played.\n\nIf the match is suspended after it begins and is not completed by that deadline, this market will resolve 50-50.\n\nThe match is considered to have begun once live play begins in its first map or game. A round forced live because a team did not ready up within the allotted time counts as live play.\n\nIf the match begins but is not completed, and one team wins due to the opponent’s forfeiture, disqualification, or walkover, all remaining maps needed to decide the match, including a map in progress, will count as won by that team, unless the forfeiture or disqualification is because of an integrity violation or an ineligible player or roster, in which case this market will resolve 50-50.\n\nThe primary resolution source for this market will be final results published by the tournament administrator. Server or match platforms do not qualify as tournament administrators. If the tournament administrator has not published final results within 2 hours after the conclusion of the match, this market will resolve based on official information from https://hltv.org, or, if https://hltv.org has not published final results, a consensus of credible sources, including video evidence.\n\nResults are considered final when the tournament administrator publishes final results or, if it has not done so within 2 hours after the conclusion of the match, the publication of results through qualifying sources as described above. Any result, disqualification, void, or other ruling announced by the tournament administrator after the result is finalized will not be considered.\n\nIn cases where a team’s listed name includes minor discrepancies from the resolution source, this market will resolve based on the underlying real-world match rather than exact name matching. Recognizable abbreviations, alternate or erroneous spellings, sponsor tags, affiliate or academy designations, regional identifiers, and minor formatting differences will be treated as referring to the same team, provided the intended team can be clearly and uniquely identified within the relevant competition. If a listed team name has no reasonable connection to any participating team, or if it matches or could reasonably refer to another team in the same competition such that the intended team cannot be unambiguously determined, this market will resolve 50-50."
+      }
+    ]
+  }
+]

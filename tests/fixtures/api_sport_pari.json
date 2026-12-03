@@ -1,0 +1,67 @@
+{
+  "id": 17684697,
+  "status": "notstarted",
+  "startTimestamp": 1796320800000,
+  "hasBkOdds": {
+    "melbet": true,
+    "pari": true,
+    "marathon": true,
+    "betboom": false,
+    "pinnacle": false
+  },
+  "homeTeam": {
+    "id": 1320510,
+    "name": "ex-ASTRAL"
+  },
+  "awayTeam": {
+    "id": 1319919,
+    "name": "Spectre Esports"
+  },
+  "category": {
+    "id": 1572,
+    "name": "Counter Strike"
+  },
+  "tournament": {
+    "id": 22286,
+    "name": "CCT Europe"
+  },
+  "oddsBk": {
+    "pari": {
+      "slug": "pari",
+      "isBettingActive": true,
+      "updatedAt": 1796285640852,
+      "markets": {
+        "result": {
+          "name": {
+            "en": "Result (2 way)",
+            "ru": "Исход (2 исхода)"
+          },
+          "hasArgument": false,
+          "status": "open",
+          "stakeKeys": [
+            "w1",
+            "w2"
+          ],
+          "stakes": {
+            "w1": {
+              "name": {
+                "en": "Win1",
+                "ru": "П1"
+              },
+              "factor": 1.55,
+              "dateUpdateMs": 1796267406641
+            },
+            "w2": {
+              "name": {
+                "en": "Win2",
+                "ru": "П2"
+              },
+              "factor": 2.3,
+              "dateUpdateMs": 1796267406641
+            }
+          }
+        }
+      }
+    }
+  }
+}

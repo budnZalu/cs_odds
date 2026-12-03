@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10120f">
+  <title>CS2 / Odds Scanner</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержимому</a>
+  <header class="masthead">
+    <div class="topbar wrap">
+      <a class="brand" href="#board" aria-label="CS2 Odds Scanner, котировки">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>CS2<span class="brand-slash"> / </span><span class="brand-soft">Odds Scanner</span></span>
+      </a>
+      <nav class="tabs" aria-label="Основная навигация">
+        <a href="#board" data-tab="board">Котировки</a>
+        <a href="#archive" data-tab="archive">Архив</a>
+        <a href="#sources" data-tab="sources">Источники</a>
+        <a href="#review" data-tab="review">Проверка<span id="review-count" class="count" hidden></span></a>
+      </nav>
+      <span class="sync" id="sync"><i></i><span>Ожидание данных</span></span>
+    </div>
+  </header>
+  <main class="wrap workspace" id="main" tabindex="-1">
+    <div id="banner" role="status" hidden></div>
+
+    <section id="board" class="view">
+      <div class="section-head">
+        <div><h1>Обзор рынка</h1><p class="sub">Counter-Strike 2 <span class="sep">/</span> Сравнение коэффициентов</p></div>
+        <details class="export"><summary>Экспорт истории</summary><div class="drop"><a href="/api/export?format=csv" download>Скачать CSV</a><a href="/api/export?format=json" download>Скачать JSON</a></div></details>
+      </div>
+      <div class="metrics" aria-label="Сводка рынка">
+        <article class="metric"><span class="metric-label">Матчи в линии</span><strong id="metric-events">—</strong><small id="metric-events-note">LIVE и Prematch</small></article>
+        <article class="metric"><span class="metric-label"><span class="live-marker" aria-hidden="true"></span>В эфире</span><strong id="metric-live">—</strong><small>матчей LIVE</small></article>
+        <article class="metric"><span class="metric-label">Источники онлайн</span><strong id="metric-sources">—</strong><small id="metric-sources-note">подключения</small></article>
+        <article class="metric highlight"><span class="metric-label">Лучший спред</span><strong id="metric-spread">—</strong><small id="metric-spread-note">по свежим ценам, до комиссии</small></article>
+      </div>
+      <div class="panel board-panel">
+        <div class="panel-title"><div class="title-group"><span class="corner" aria-hidden="true"></span><h2>Линия матчей</h2></div><div class="segment" id="statuses" aria-label="Статус матча" role="group"><button type="button" data-status="" aria-pressed="true">Все</button><button type="button" data-status="live" aria-pressed="false">LIVE</button><button type="button" data-status="prematch" aria-pressed="false">Prematch</button></div></div>
+        <form class="filters" id="filters">
+          <label class="search"><span>Команды</span><input id="query" type="search" placeholder="Поиск по командам" autocomplete="off"></label>
+          <label><span>Букмекер</span><select id="book"><option value="">Все букмекеры</option></select></label>
+          <label><span>Турнир</span><select id="tournament"><option value="">Все турниры</option></select></label>
+          <label><span>Рынок</span><select id="market"><option value="">Все рынки</option><option value="0">Матч</option><option value="1">Карта 1</option><option value="2">Карта 2</option><option value="3">Карта 3</option><option value="4">Карта 4</option><option value="5">Карта 5</option></select></label>
+          <label><span>Порог Δ, п.п.</span><input id="threshold" type="number" step="0.1" min="0" max="100" value="0" inputmode="decimal" title="Минимум абсолютной разницы вероятностей в процентных пунктах"></label>
+          <label><span>Порядок</span><select id="sort"><option value="spread">По спреду ↓</option><option value="time">По началу</option><option value="gap">По расхождению Δ</option><option value="fresh">По обновлению</option><option value="team">По команде</option></select></label>
+        </form>
+        <details class="spread-help"><summary>Как считается APR / спред</summary><p>Спред за сделку до комиссий = (1 − Ask Polymarket − 1 / K БК на соперника) × 100 %. За основу взят $1 возможной выплаты. Плюс означает, что две стороны стоят меньше $1 при одинаковых условиях расчёта. Годовой пересчёт не применяется.</p></details>
+        <div id="board-table" aria-busy="true"><div class="empty"><h3>Загрузка линии…</h3></div></div>
+        <div class="table-foot"><span id="row-count"></span><div class="pager" id="pager"></div></div>
+      </div>
+    </section>
+
+    <section id="archive" class="view" hidden>
+      <div class="section-head"><div><h1>Архив матчей</h1><p class="sub">Сохранённые события, котировки и история изменений</p></div></div>
+      <div class="panel"><div class="panel-title"><label class="archive-search"><span>Поиск по командам</span><input id="archive-query" type="search" autocomplete="off" placeholder="Название команды"></label></div>
+        <div id="archive-table"></div><div class="table-foot"><span id="archive-count"></span><div class="pager" id="archive-pager"></div></div>
+      </div>
+    </section>
+
+    <section id="sources" class="view" hidden>
+      <div class="section-head"><div><h1>Источники данных</h1><p class="sub">Состояние подключений и последнее сообщение сборщика</p></div></div>
+      <div id="source-list" class="source-grid"></div>
+    </section>
+
+    <section id="review" class="view" hidden>
+      <div class="section-head"><div><h1>Проверка совпадений</h1><p class="sub">Сверьте команды и событие перед объединением котировок</p></div></div>
+      <div class="panel" id="review-list"></div>
+    </section>
+
+    <section id="detail" class="view" hidden>
+      <a class="back" href="#board">К линии матчей</a>
+      <div class="section-head"><div><h1 id="detail-title">Матч</h1><p id="detail-sub" class="sub">Загрузка…</p></div><details class="export"><summary>Экспорт матча</summary><div class="drop" id="detail-export"></div></details></div>
+      <div class="panel detail-section"><div class="panel-title"><div class="title-group"><span class="corner" aria-hidden="true"></span><h2>Движение котировок</h2></div></div>
+        <div class="detail-controls"><label><span>Рынок и исход</span><select id="series"></select></label><label><span>Ряд данных</span><select id="measure"><option value="decimal">Коэффициент</option><option value="price">История цен Polymarket</option></select></label></div>
+        <div id="chart"></div>
+      </div>
+      <div class="panel detail-section"><div class="panel-title"><h2>Текущие котировки</h2></div><div id="detail-quotes"></div></div>
+      <div class="panel detail-section"><div class="panel-title"><h2>Условия сравнения</h2><span class="meta">Выбранный рынок и исход</span></div><div id="detail-rules"></div></div>
+      <div class="panel detail-section"><div class="panel-title"><h2>Эпизоды расхождения</h2><span class="meta">Выбранный рынок и исход</span></div><div id="detail-gaps"></div></div>
+      <div class="panel detail-section"><div class="panel-title"><h2>Наблюдаемые реакции</h2></div><div id="detail-latency"></div></div>
+      <div class="panel detail-section"><div class="panel-title"><h2>История изменений</h2><span class="meta">Выбранный рынок и исход</span></div><div id="detail-history"></div></div>
+    </section>
+  </main>
+  <footer class="wrap footer"><span>CS2 / Odds Scanner</span><span id="timezone">Время браузера</span></footer>
+</body>
+</html>
