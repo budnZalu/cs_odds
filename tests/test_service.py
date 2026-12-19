@@ -35,7 +35,10 @@ def test_http_paths_export_review_and_book(settings):
                 for path in ("/", "/static/app.js", "/static/style.css", "/api/archive", "/openapi.json"):
                     assert (await c.get(path)).status_code == 200
                 board = (await c.get("/api/board")).json()
-                assert len(board["sources"]) == 6 and board["review_count"] == 1
+                assert {source["name"] for source in board["sources"]} == {
+                    "polymarket", "pinnacle", "fonbet", "betboom", "winline", "pari", "melbet", "marathon",
+                }
+                assert board["review_count"] == 1
                 rid = board["reviews"][0]["id"]
                 assert (await c.post(f"/api/reviews/{rid}", json={"approve": True})).status_code == 200
                 assert (await c.post(f"/api/reviews/{rid}", json={"approve": True})).status_code == 404

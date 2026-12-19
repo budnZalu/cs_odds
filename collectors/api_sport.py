@@ -15,9 +15,10 @@ from collectors.base import Sink, error_text, retry_delay
 from core.models import Event, Market, Quote, Source, Update, now_ms, timestamp
 from database.quota import DAY_MS
 
-URL = "https://api.api-sport.ru/v2/esports/matches"
+URL = "https://api.api-sport.ru/v2"
 WS = "wss://ws.api.api-sport.ru/"
 CS2_CATEGORY = 1572  # API-SPORT category "Counter Strike"
+BOOKMAKERS = ("melbet", "pari", "marathon", "betboom", "pinnacle")
 PLAYING = {"notstarted": "prematch", "inprogress": "live"}
 
 
@@ -27,19 +28,19 @@ class RestPause(Exception):
         self.seconds = seconds
 
 
-def metadata(row: dict) -> dict:
+def metadata(row: dict, sport: str = "esports") -> dict:
     """Discard statistics and player data before caching match identity."""
     return {
         key: row.get(key)
         for key in ("id", "status", "homeTeam", "awayTeam", "startTimestamp", "category", "tournament")
-    } | {"best_of": (row.get("esports") or {}).get("bestOf")}
+    } | {"best_of": ((row.get("esports") or {}).get("bestOf") if sport == "esports" else (row.get("tennis") or {}).get("bestOf"))}
 
 
 class Bookmaker:
     name: Source
 
-    def parse(self, match: dict, board: dict | None, received: int, known: bool) -> Update | None:
-        if (match.get("category") or {}).get("id") != CS2_CATEGORY or match.get("status") not in PLAYING:
+    def parse(self, match: dict, board: dict | None, received: int, known: bool, sport: str = "esports") -> Update | None:
+        if (sport == "esports" and (match.get("category") or {}).get("id") != CS2_CATEGORY) or match.get("status") not in PLAYING:
             return None
         board = board or {}
         result = (board.get("markets") or {}).get("result") or {}
@@ -51,9 +52,10 @@ class Bookmaker:
         )
         if not two_way and not known:
             return None
-        external_id = f"api-sport/{match['id']}"
+        external_id = f"api-sport/{match['id']}" if sport == "esports" else f"api-sport/tennis/{match['id']}"
         event = Event(
             source=self.name,
+            sport="cs2" if sport == "esports" else "tennis",
             external_id=external_id,
             home=match["homeTeam"]["name"],
             away=match["awayTeam"]["name"],
@@ -97,8 +99,11 @@ class Bookmaker:
 
 
 class ApiSport:
-    def __init__(self, books: list[Bookmaker]):
+    def __init__(self, books: list[Bookmaker], sport: str = "esports"):
         self.books = books
+        if sport not in ("esports", "tennis"):
+            raise ValueError("Unsupported API-SPORT sport")
+        self.sport = sport
         self.desired: set[int] = set()
         self.known: set[tuple[int, str]] = set()
         self.counts: dict[tuple[int, str], int] = {}
@@ -122,7 +127,8 @@ class ApiSport:
             state = "online" if count else "idle"
             if self.rest_note and not self.ws_online and not self.last_rest:
                 state = "error"
-            detail = f"API-SPORT · {channel} · активных исходов в последней линии {count}"
+            sport_label = "CS2" if self.sport == "esports" else "Теннис"
+            detail = f"API-SPORT {sport_label} · {channel} · активных исходов в последней линии {count}"
             for note in (self.rest_note, self.ws_note):
                 if note:
                     detail += " · " + note
@@ -133,10 +139,10 @@ class ApiSport:
         if wait:
             raise RestPause(wait / 1000, "Достигнут лимит REST, ожидание свободного запроса")
         response = await client.get(
-            URL,
+            f"{URL}/{self.sport}/matches",
             headers={"Authorization": sink.settings.api_sport_key.get_secret_value()},
             params={
-                "category_ids": CS2_CATEGORY,
+                **({"category_ids": CS2_CATEGORY} if self.sport == "esports" else {}),
                 "status": status,
                 "has_bk_odds": "true",
                 "with_bk_odds": "true",
@@ -160,7 +166,7 @@ class ApiSport:
             key = identity, book.name
             if not full and book.name not in boards:
                 continue
-            update = book.parse(match, boards.get(book.name), received, key in self.known)
+            update = book.parse(match, boards.get(book.name), received, key in self.known, self.sport)
             if update is not None:
                 updates.append(update)
         await sink.write(updates)
@@ -169,10 +175,13 @@ class ApiSport:
             self.known.add(key)
             self.counts[key] = sum(q.active for q in u.quotes)
 
+    def external_id(self, identity: int) -> str:
+        return f"api-sport/{identity}" if self.sport == "esports" else f"api-sport/tennis/{identity}"
+
     async def retire(self, sink: Sink, ids: set[int], ended: bool = False) -> None:
         if ids:
             await sink.store(
-                "retire_book_events", [b.name for b in self.books], [f"api-sport/{i}" for i in ids], ended
+                "retire_book_events", [b.name for b in self.books], [self.external_id(i) for i in ids], ended
             )
         self.known = {k for k in self.known if k[0] not in ids}
         self.counts = {k: v for k, v in self.counts.items() if k[0] not in ids}
@@ -191,7 +200,7 @@ class ApiSport:
                 if not isinstance(matches, list) or not 0 <= pages <= 100:
                     raise ValueError("Invalid or incomplete API-SPORT page")
                 for raw in matches:
-                    if (raw.get("category") or {}).get("id") == CS2_CATEGORY and raw.get("status") in PLAYING:
+                    if (self.sport != "esports" or (raw.get("category") or {}).get("id") == CS2_CATEGORY) and raw.get("status") in PLAYING:
                         found[int(raw["id"])] = (raw, received)
                 if page >= pages:
                     break
@@ -202,7 +211,7 @@ class ApiSport:
                 found.pop(identity, None)
             for identity, (raw, at) in found.items():
                 if self.ws_seen.get(identity, 0) < started and isinstance(raw.get("oddsBk"), dict):
-                    await self.publish(sink, metadata(raw), raw["oddsBk"], at, full=True)
+                    await self.publish(sink, metadata(raw, self.sport), raw["oddsBk"], at, full=True)
             desired = set(found)
             # A socket update can race the two REST queries while a match enters LIVE.
             desired.update(i for i, t in self.ws_seen.items() if t >= started and i in self.desired)
@@ -214,7 +223,7 @@ class ApiSport:
         await self.report(sink, True)
 
     async def frame(self, sink: Sink, msg: dict, seeded: dict, watermarks: dict) -> None:
-        if msg.get("sportSlug") != "esports" or (identity := msg.get("matchId")) not in self.desired:
+        if msg.get("sportSlug") != self.sport or (identity := msg.get("matchId")) not in self.desired:
             return
         kind, at = msg.get("type"), now_ms()
         stamp = timestamp(msg.get("timestamp")) or at
@@ -224,9 +233,9 @@ class ApiSport:
             match = None
         elif kind == "match_snapshot":
             raw = msg["data"]
-            if raw.get("id") != identity or (raw.get("category") or {}).get("id") != CS2_CATEGORY:
+            if raw.get("id") != identity or (self.sport == "esports" and (raw.get("category") or {}).get("id") != CS2_CATEGORY):
                 return
-            match = metadata(raw)
+            match = metadata(raw, self.sport)
             boards = raw.get("oddsBk")
             full = isinstance(boards, dict) or (
                 identity in seeded and seeded[identity]["status"] != match["status"]
@@ -282,7 +291,7 @@ class ApiSport:
                         targets = self.desired.copy()
                         for identity in subscribed - targets:
                             await ws.send(
-                                json.dumps({"action": "unsubscribe", "topic": f"match:esports:{identity}"})
+                                json.dumps({"action": "unsubscribe", "topic": f"match:{self.sport}:{identity}"})
                             )
                             seeded.pop(identity, None)
                             watermarks.pop(identity, None)
@@ -292,7 +301,7 @@ class ApiSport:
                                     {
                                         "action": "subscribe",
                                         "type": "match",
-                                        "sportSlug": "esports",
+                                        "sportSlug": self.sport,
                                         "matchId": identity,
                                         "withBkOdds": True,
                                     }
@@ -325,8 +334,9 @@ class ApiSport:
                 await sink.status(book.name, "disabled", "Требуется ключ API_SPORT_KEY")
             return
         for row in await sink.store("listed_books", [b.name for b in self.books]):
-            prefix, _, number = row["external_id"].partition("/")
-            if prefix == "api-sport" and number.isdigit():
+            prefix = "api-sport/" if self.sport == "esports" else "api-sport/tennis/"
+            number = row["external_id"][len(prefix):] if row["external_id"].startswith(prefix) else ""
+            if number.isdigit():
                 self.known.add((int(number), row["source"]))
                 self.desired.add(int(number))
         worker = asyncio.create_task(self.stream(sink))

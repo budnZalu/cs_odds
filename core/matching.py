@@ -15,6 +15,8 @@ class Match:
 
 
 def match(a: Event, b: Event) -> Match:
+    if a.sport != b.sport:
+        return Match(0, False, False)
     delta = abs(a.start_ms - b.start_ms) / 60_000
     if delta > 120 or (a.best_of and b.best_of and a.best_of != b.best_of):
         return Match(0, False, False)

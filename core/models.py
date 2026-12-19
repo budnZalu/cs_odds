@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Source = Literal["polymarket", "pinnacle", "fonbet", "betboom", "winline", "pari"]
-SOURCES = ("polymarket", "pinnacle", "fonbet", "betboom", "winline", "pari")
+Source = Literal["polymarket", "pinnacle", "fonbet", "betboom", "winline", "pari", "melbet", "marathon"]
+SOURCES = ("polymarket", "pinnacle", "fonbet", "betboom", "winline", "pari", "melbet", "marathon")
 Price = Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
 Level = tuple[Price, Annotated[float, Field(gt=0, allow_inf_nan=False)]]
 Name = Annotated[str, Field(min_length=1, max_length=400)]
@@ -36,6 +36,7 @@ class Record(BaseModel):
 
 class Event(Record):
     source: Source
+    sport: Literal["cs2", "tennis"] = "cs2"
     external_id: Name
     home: Name
     away: Name

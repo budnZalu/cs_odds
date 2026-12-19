@@ -16,6 +16,7 @@ class Settings(BaseModel):
     history_s: int = Field(3600, ge=300)
     depth_levels: int = Field(12, ge=1, le=100)
     stale_s: int = Field(90, ge=5)
+    prematch_stale_s: int = Field(7200, ge=90)
     min_ask_size: float = Field(1, ge=0)
     threshold_pp: float = Field(3.0, gt=0, le=100)
     move_pct: float = Field(5.0, gt=0)

@@ -171,8 +171,8 @@ class Repository:
             flipped = int(best.flipped)
         else:
             canonical = self.db.execute(
-                """INSERT INTO events(home_id,away_id,tournament_id,start_ms,status,best_of)
-                    VALUES(?,?,?,?,?,?)""",
+                """INSERT INTO events(home_id,away_id,tournament_id,start_ms,status,best_of,sport)
+                    VALUES(?,?,?,?,?,?,?)""",
                 (
                     self._team(event.home),
                     self._team(event.away),
@@ -180,6 +180,7 @@ class Repository:
                     event.start_ms,
                     event.status,
                     event.best_of,
+                    event.sport,
                 ),
             ).lastrowid
             score, flipped = 100.0, 0
@@ -205,8 +206,8 @@ class Repository:
         if record:
             event = Event.model_validate_json(record[0])
             self.db.execute(
-                "UPDATE events SET start_ms=?,status=?,best_of=coalesce(?,best_of),tournament_id=? WHERE id=?",
-                (event.start_ms, event.status, event.best_of, self._tournament(event.tournament), canonical),
+                "UPDATE events SET start_ms=?,status=?,best_of=coalesce(?,best_of),tournament_id=?,sport=? WHERE id=?",
+                (event.start_ms, event.status, event.best_of, self._tournament(event.tournament), event.sport, canonical),
             )
 
     def review(self, review_id: int, approve: bool) -> None:
@@ -401,6 +402,7 @@ class Repository:
                         "tournament",
                         "start_ms",
                         "best_of",
+                        "sport",
                         "status",
                         "market",
                         "side",
@@ -451,7 +453,12 @@ class Repository:
             q["rule_id"] = record["rule"]
             q["rule"] = self.rules.get(record["rule"], record["rule"])
             q["observed_ms"] = q.get("book_received_ms") or q["received_ms"]
-            q["stale"] = at - q["observed_ms"] > self.settings.stale_s * 1000
+            q["stale_s"] = (
+                self.settings.prematch_stale_s
+                if native["status"] == "prematch" and record["source"] != "polymarket"
+                else self.settings.stale_s
+            )
+            q["stale"] = at - q["observed_ms"] > q["stale_s"] * 1000
             quotes = groups[key]["quotes"]
             previous = quotes.get(record["source"])
             if previous and previous["active"] and not q["active"]:
@@ -516,9 +523,10 @@ class Repository:
                     continue
                 poly, book = row["quotes"]["polymarket"], row["quotes"][name]
                 opposing = next(r["quotes"][name] for r in rows if r["side"] != row["side"])
-                expires = (
-                    min(poly["observed_ms"], book["observed_ms"], opposing["observed_ms"])
-                    + self.settings.stale_s * 1000
+                expires = min(
+                    poly["observed_ms"] + poly.get("stale_s", self.settings.stale_s) * 1000,
+                    book["observed_ms"] + book.get("stale_s", self.settings.stale_s) * 1000,
+                    opposing["observed_ms"] + opposing.get("stale_s", self.settings.stale_s) * 1000,
                 )
                 old = previous.pop(name, None)
                 if old and old["gap_pp"] * gap > 0 and old["expires_ms"] >= at:
@@ -675,6 +683,7 @@ class Repository:
         return {
             "now_ms": at,
             "stale_s": self.settings.stale_s,
+            "prematch_stale_s": self.settings.prematch_stale_s,
             "rows": rows,
             "sources": self.sources(),
             "reviews": reviews,

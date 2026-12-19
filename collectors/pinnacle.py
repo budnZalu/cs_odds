@@ -1,6 +1,5 @@
-from collectors.base import Disabled
+from collectors.api_sport import Bookmaker
 
 
-class Pinnacle(Disabled):
-    def __init__(self) -> None:
-        super().__init__("pinnacle", "Сбор OddsPapi отключён; прежние котировки доступны в архиве")
+class Pinnacle(Bookmaker):
+    name = "pinnacle"

@@ -3,15 +3,15 @@ import { orderSpreads, spreadFor } from "./spread.mjs";
 const $ = id => document.getElementById(id);
 const books = {
   polymarket: "Polymarket", pinnacle: "Pinnacle", fonbet: "Fonbet",
-  betboom: "BetBoom", winline: "Winline", pari: "PARI"
+  betboom: "BetBoom", winline: "Winline", pari: "PARI", melbet: "Мелбет", marathon: "Марафон"
 };
 const states = {online: "Онлайн", connecting: "Подключение", disabled: "Отключён", error: "Ошибка", idle: "Ожидание"};
 const statuses = {live: "LIVE", prematch: "Prematch", ended: "Завершён"};
-const palette = ["#d3ef75", "#90c3fc", "#e7a795", "#c5a5ea", "#7ad5c2", "#f0cc71"];
+const palette = ["#ffffff", "#d9d9d9", "#b8b8b8", "#969696", "#777777", "#5b5b5b"];
 const pageSize = 30;
 const state = { board: null, detail: null, detailId: null, status: "", page: 0,
   syncing: false, refreshQueued: false, lastBoardAt: 0, reviewBusy: new Set(), detailError: "",
-  archiveOffset: 0, archiveRequest: 0, archiveData: null };
+  archiveOffset: 0, archiveRequest: 0, archiveData: null, calculation: null };
 
 function node(tag, className = "", content = null) {
   const item = document.createElement(tag);
@@ -49,6 +49,7 @@ const fmt = (n, digits = 2) => valid(n) ? n.toLocaleString("ru-RU", {
 const signed = (n, digits = 2) => valid(n) ? (n > 0 ? "+" : "") + fmt(n, digits) : "—";
 const labels = key => books[key] ?? key;
 const marketName = n => Number(n) === 0 ? "Матч" : "Карта " + n;
+const sportName = key => key === "tennis" ? "Теннис" : "CS2";
 const byValue = (a, b) => String(a).localeCompare(String(b), "ru", {numeric: true});
 const fmtTime = new Intl.DateTimeFormat("ru-RU", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
 const fmtDate = new Intl.DateTimeFormat("ru-RU", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
@@ -73,7 +74,8 @@ function ageSeconds(q) {
 }
 
 function isStale(q) {
-  return Boolean(q.stale || (valid(state.board?.stale_s) && ageSeconds(q) > state.board.stale_s));
+  const limit = valid(q?.stale_s) ? q.stale_s : state.board?.stale_s;
+  return Boolean(q.stale || (valid(limit) && ageSeconds(q) > limit));
 }
 
 function quality(q) {
@@ -146,7 +148,7 @@ function route() {
   const hash = location.hash.slice(1);
   const match = /^event\/(\d+)$/.exec(hash);
   if (match) return {view: "detail", id: match[1]};
-  return {view: ["sources", "review", "archive"].includes(hash) ? hash : "board"};
+  return {view: ["sources", "review", "archive", "calculator"].includes(hash) ? hash : "board"};
 }
 
 function navigate() {
@@ -165,6 +167,7 @@ function navigate() {
   if (view === "archive") loadArchive();
   if (view === "sources") renderSources();
   if (view === "review") renderReview();
+  if (view === "calculator") renderCalculator();
   if (view === "board" && state.board) renderBoard();
   document.querySelectorAll(".export[open]").forEach(el => { el.open = false; });
   refresh();
@@ -213,6 +216,7 @@ async function refresh() {
     }
     if (current.view === "sources") renderSources();
     if (current.view === "review") renderReview();
+    if (current.view === "calculator") renderCalculator();
     if (current.view === "detail") renderDetail();
   } finally {
     state.syncing = false;
@@ -247,10 +251,10 @@ function metrics(rows, matching) {
   $("metric-sources").textContent = sources.filter(s => s.status === "online").length + " / " + sources.length;
   $("metric-sources-note").textContent = "из всех источников";
   const best = matching.reduce((top, {spread}) =>
-    spread && !spread.stale && orderSpreads(spread, top) < 0 ? spread : top, null);
-  $("metric-spread").textContent = best ? signed(best.percent) + " %" : "—";
-  $("metric-spread").className = best?.percent < 0 ? "negative" : "";
-  $("metric-spread-note").textContent = best ? labels(best.source) + " · до комиссии" : "Нет пары свежих цен";
+    spread && !spread.stale && spread.percent > 0 && orderSpreads(spread, top) < 0 ? spread : top, null);
+  $("metric-spread").textContent = best ? "ПЛЮС " + signed(best.percent) + " %" : "—";
+  $("metric-spread").className = best ? "positive" : "";
+  $("metric-spread-note").textContent = best ? labels(best.source) + (best.rulesMatch ? " · правила совпали" : " · правила не сверены") : "Нет свежего плюсового спреда";
 }
 
 function filteredRows(rows, book) {
@@ -258,19 +262,23 @@ function filteredRows(rows, book) {
   const min = Math.max(0, Number($("threshold").value) || 0);
   const selectedMarket = $("market").value;
   const tournament = $("tournament").value;
+  const sport = $("sport").value;
   const matching = [];
   const rowKey = (r, side) => r.event_id + "/" + r.market + "/" + side;
   const byOutcome = new Map(rows.map(row => [rowKey(row, row.side), row]));
   for (const row of rows) {
     if (state.status && row.status !== state.status) continue;
+    if (sport && row.sport !== sport) continue;
     const opposite = byOutcome.get(rowKey(row, 1 - row.side));
     if (book && !row.quotes?.[book] && !opposite?.quotes?.[book]) continue;
     if (selectedMarket && String(row.market) !== selectedMarket) continue;
     if (tournament && row.tournament !== tournament) continue;
     if (search && !(row.home + " " + row.away + " " + row.home).toLocaleLowerCase("ru").includes(search)) continue;
     const comp = strongest(comparisons(row, book));
-    if (min && (!comp || Math.abs(comp.gap_pp) < min)) continue;
-    matching.push({row, comp, spread: spreadFor(row, opposite, book, isStale)});
+    const spread = spreadFor(row, opposite, book, isStale);
+    if ($("positive-only").checked && (!spread || spread.stale || spread.percent <= 0)) continue;
+    if (min && (!spread || spread.stale || spread.percent < min)) continue;
+    matching.push({row, comp, spread});
   }
   const sort = $("sort").value;
   return matching.sort((a,b) => {
@@ -303,14 +311,15 @@ function quoteCell(q, poly = false) {
   return cell(main, [detail, status].filter(Boolean).join(" · "), status ? "unavailable" : "num", title.join("\n"));
 }
 
-function spreadCell(pair) {
-  if (!pair) return cell("—", null, "unavailable", "Нет пары активных цен на противоположные исходы");
-  const status = [];
-  if (pair.stale) status.push("Устарело");
-  if (!pair.rulesMatch) status.push("Правила не сверены");
-  const color = pair.stale ? "unavailable" : pair.percent > 0 ? "positive" : pair.percent < 0 ? "negative" : "";
-  return cell(signed(pair.percent) + " %", status.join(" · ") || "До комиссии", "spread-value " + color,
-    "Спред за сделку до комиссий, на $1 возможной выплаты");
+function spreadCell(pair, row) {
+  if (!pair) return cell("НЕТ ПАРЫ", null, "spread-value unavailable",
+    row.sport === "tennis" ? "Для тенниса сейчас нет сопоставимого Polymarket рынка" : "Нет двух свежих противоположных котировок");
+  if (pair.stale) return cell("УСТАРЕЛО", "цена требует обновления", "spread-value unavailable",
+    "Сопоставленная пара устарела; обновите котировки перед расчётом");
+  if (pair.percent <= 0) return cell("НЕТ ПЛЮСА", pair.rulesMatch ? "пара найдена · до комиссий" : "пара найдена · правила не сверены", "spread-value no-plus",
+    "Событие и обе котировки найдены. Значение отрицательного спреда скрыто; после комиссии преимущество может быть ниже.");
+  return cell("ПЛЮС · " + signed(pair.percent) + " %", pair.rulesMatch ? "до комиссии · правила совпали" : "до комиссии · правила не сверены", "spread-value positive",
+    "Грубый положительный спред до комиссий. Сверьте правила расчёта и заполните калькулятор.");
 }
 
 function boardRow(entry, available) {
@@ -321,19 +330,19 @@ function boardRow(entry, available) {
   const status = node("span", "pill " + (r.status === "live" ? "live" : ""), statuses[r.status] ?? r.status);
   const n = c?.gap_pp;
   const pair = entry.spread;
-  const bookLeg = pair ? cell(labels(pair.source) + " · " + fmt(pair.book.decimal, 3),
-    pair.opponent + " · " + price(1 / pair.book.decimal), isStale(pair.book) ? "unavailable" : "num",
-    "Коэффициент на соперника и стоимость этой стороны на $1 выплаты") : node("span", "unavailable", "—");
+  const quoteSource = c?.bookmaker ?? available.find(key => r.quotes?.[key]?.active && valid(r.quotes[key].decimal));
+  const bookQuote = quoteSource ? quoteCell(r.quotes?.[quoteSource]) : node("span", "unavailable", "Нет котировки");
   return [
-    cell(eventLink(r), r.tournament || "Турнир не указан"), spreadCell(pair),
-    cell(price(poly?.ask), r.outcome, quality(poly) ? "unavailable" : "num",
-      "Лучшая цена покупки · последний трейд " + price(poly?.last)), bookLeg, cell(status, date(r.start_ms)),
-    cell(marketName(r.market), r.outcome), ...available.map(key => quoteCell(r.quotes?.[key])),
-    cell(fmt(poly?.decimal), "Сделка " + price(poly?.last), "num"),
+    cell(sportName(r.sport), null, "sport-tag"),
+    cell(eventLink(r), r.tournament || "Турнир не указан"),
+    cell(status, date(r.start_ms)),
+    cell(price(poly?.ask), r.outcome, quality(poly) ? "unavailable" : "num", "Лучшая цена покупки Polymarket"),
+    cell(append(node("span", "book-name", quoteSource ? labels(quoteSource) : "—"), bookQuote)),
+    spreadCell(pair, r),
     cell(signed(n), c ? labels(c.bookmaker) : null, valid(n) ? n >= 0 ? "positive" : "negative" : "unavailable",
-      "Вероятность БК без маржи минус стоимость покупки контракта с комиссией"),
-    cell(fmt(c?.absolute), valid(c?.relative) ? fmt(c.relative * 100, 2) + " %" : "", "num"),
-    cell(formatMoney(poly?.liquidity), "", "num"), cell(time(updated), updated ? age((now() - updated) / 1000) : "")
+      "Δ оценки: справедливая вероятность по двум котировкам БК без маржи минус цена Polymarket с комиссией. Плюс — возможное преимущество по одной стороне, не арбитраж и не гарантия прибыли."),
+    cell(time(updated), updated ? age((now() - updated) / 1000) : ""),
+    pair && !pair.stale ? cell(btn("Рассчитать", () => { state.calculation = entry; location.hash = "#calculator"; renderCalculator(); }, "calc-open")) : cell("—", null, "unavailable")
   ];
 }
 
@@ -357,11 +366,29 @@ function replaceTable(id, content) {
 
 function renderBoard() {
   const rows = state.board.rows.filter(r => r.status !== "ended");
-  options("book", [["", "Все букмекеры"], ...Object.keys(books).filter(k => k !== "polymarket").map(k => [k, books[k]])]);
-  options("tournament", [["", "Все турниры"], ...[...new Set(rows.map(r => r.tournament).filter(Boolean))].sort(byValue).map(v => [v,v])]);
+  const selectedSport = $("sport").value;
+  const sportRows = selectedSport ? rows.filter(r => r.sport === selectedSport) : rows;
+  const statusRows = state.status ? sportRows.filter(r => r.status === state.status) : sportRows;
+  const onlineBooks = new Set((state.board.sources ?? [])
+    .filter(source => source.status === "online").map(source => source.name));
+  const activeBooks = Object.keys(books).filter(k => k !== "polymarket" && statusRows.some(r => {
+    const q = r.quotes?.[k]; return onlineBooks.has(k) && q?.active && !q.stale && valid(q.decimal);
+  }));
+  options("book", [["", "Все работающие БК"], ...activeBooks.map(k => [k, books[k]])]);
+  options("tournament", [["", "Все турниры"], ...[...new Set(sportRows.map(r => r.tournament).filter(Boolean))].sort(byValue).map(v => [v,v])]);
   const book = $("book").value;
   const matching = filteredRows(rows, book);
-  metrics(rows, matching);
+  const paired = matching.filter(entry => entry.spread);
+  const stalePairs = paired.filter(entry => entry.spread.stale).length;
+  const freshPairs = paired.length - stalePairs;
+  const positivePairs = paired.filter(entry => !entry.spread.stale && entry.spread.percent > 0).length;
+  $("match-summary").textContent = paired.length
+    ? `Пары с Polymarket и БК: ${paired.length} исходов · свежих ${freshPairs} · плюсовых ${positivePairs} · устаревших ${stalePairs}. ${stalePairs ? "Устаревшие котировки не идут в калькулятор." : ""}`
+    : "Пары появятся, когда для одного матча будут найдены котировки Polymarket и БК.";
+  metrics(sportRows, matching);
+  const marketEntries = selectedSport === "tennis" ? [["", "Все рынки"], ["0", "Матч"]] :
+    [["", "Все рынки"], ["0", "Матч"], ["1", "Карта 1"], ["2", "Карта 2"], ["3", "Карта 3"], ["4", "Карта 4"], ["5", "Карта 5"]];
+  options("market", marketEntries);
   const pages = Math.ceil(matching.length / pageSize);
   state.page = Math.max(0, Math.min(state.page, pages - 1));
   const start = state.page * pageSize;
@@ -370,22 +397,115 @@ function renderBoard() {
   container.setAttribute("aria-busy", "false");
   if (matching.length) {
     const quoted = new Set(rows.flatMap(r => Object.keys(r.quotes ?? {})));
-    const offered = book ? [book] : Object.keys(books).filter(b => b !== "polymarket" && quoted.has(b));
-    replaceTable("board-table", table(["Матч / турнир", "APR / спред, %", "Polymarket · Ask", "БК · соперник",
-      "Статус / начало", "Рынок / исход", ...offered.map(b => labels(b) + " · тот же исход"),
-      "K = 1 / Ask", "Δ с комиссией, п.п.", "|Δ K|", "Ликвидность", "Обновление"],
+    const offered = book ? [book] : activeBooks.filter(b => quoted.has(b));
+    replaceTable("board-table", table(["Спорт", "Матч / турнир", "Статус", "Polymarket · цена покупки", "Котировка БК", "СПРЕД", "Δ оценки, п.п.", "Обновлено", "РАСЧЁТ"],
       matching.slice(start,end).map(entry => boardRow(entry, offered)), "board-table"));
     $("row-count").textContent = "Исходы " + (start + 1) + "–" + end + " из " + matching.length;
   } else {
     const defaultView = !$("query").value && !book && !$("tournament").value && !$("market").value &&
-      !Number($("threshold").value) && !state.status;
+      !Number($("threshold").value) && !state.status && !$("sport").value;
     container.replaceChildren(defaultView ?
-      empty("В линии пока нет матчей", "Здесь появятся котировки открытых рынков CS2, когда сборщик получит данные.",
+      empty("Пока нет котировок", "Здесь появятся доступные линии CS2 и тенниса. Плюс/минус рассчитывается только для сопоставимых свежих цен.",
         link("Состояние источников", "#sources", "inline-link")) :
       empty("Нет подходящих исходов", "Измените условия поиска или вернитесь к полной линии.", btn("Сбросить фильтры", resetFilters)));
     $("row-count").textContent = "Исходов в выборке · 0";
   }
   paginate(pages);
+}
+
+const calcFields = ["calc-poly-bank", "calc-fx", "calc-book-bank"];
+
+function calcNumber(id) { return Math.max(0, Number($(id).value) || 0); }
+function rub(n) { return valid(n) ? n.toLocaleString("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " ₽" : "—"; }
+function usd(n) { return valid(n) ? "$" + n.toLocaleString("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 3}) : "—"; }
+
+function renderCalculator() {
+  const entry = state.calculation;
+  const context = $("calc-market");
+  const note = $("calc-note");
+  const ids = ["calc-poly-shares", "calc-poly-cost", "calc-book-stake", "calc-book-name", "calc-payout", "calc-profit", "calc-roi", "calc-poly-left", "calc-book-left", "calc-total-cost"];
+  if (!entry?.spread) {
+    context.replaceChildren(node("div", "calc-placeholder", "Вернитесь к линии и выберите «Рассчитать» у нужной пары котировок."));
+    $("calc-status").textContent = "Выберите событие";
+    $("calc-status").className = "calc-status";
+    note.textContent = "Введите баланс Polymarket в USDT, цену покупки USDT в рублях и банк букмекера.";
+    for (const id of ids) $(id).textContent = "—";
+    return;
+  }
+  const {row, spread} = entry;
+  const poly = row.quotes?.polymarket;
+  const book = spread.book;
+  const contextLine = node("div", "calc-context");
+  append(contextLine,
+    node("strong", "", row.home + " — " + row.away),
+    node("span", "", (row.status === "live" ? "LIVE" : "ПРЕМАТЧ") + " · " + marketName(row.market) + " · " + (row.tournament || "турнир не указан")),
+    node("span", "", "Polymarket: " + row.outcome + " по " + price(poly?.ask) + " · объём " + fmt(poly?.ask_size, 2) + " USDC"),
+    node("span", "", labels(spread.source) + ": " + spread.opponent + " по коэффициенту " + fmt(book?.decimal, 3)),
+    node("span", "calc-rules " + (spread.rulesMatch ? "rules-ok" : "rules-check"), spread.rulesMatch ? "Профиль правил совпал" : "Правила расчёта не сверены")
+  );
+  context.replaceChildren(contextLine);
+  if (isStale(poly) || isStale(book)) {
+    $("calc-status").textContent = "КОТИРОВКА УСТАРЕЛА";
+    $("calc-status").className = "calc-status calc-minus";
+    note.textContent = "Одна из выбранных котировок устарела. Вернитесь к линии и выберите свежую пару для расчёта.";
+    for (const id of ids) $(id).textContent = "—";
+    return;
+  }
+
+  const polyBank = calcNumber("calc-poly-bank");
+  const fx = calcNumber("calc-fx");
+  const bookBank = calcNumber("calc-book-bank");
+  const ask = poly?.ask;
+  const odds = book?.decimal;
+  const askSize = poly?.ask_size;
+  const feeRate = valid(poly?.fee_rate) ? poly.fee_rate : 0;
+  const feeExponent = valid(poly?.fee_exponent) ? poly.fee_exponent : 1;
+  const pmPerShare = ask + feeRate * Math.pow(ask * (1 - ask), feeExponent);
+  const bookEffective = odds || 0;
+  const maxShares = Math.min(
+    pmPerShare > 0 ? polyBank / pmPerShare : 0,
+    fx > 0 && odds > 0 ? bookBank * odds / fx : 0,
+    valid(askSize) ? askSize : Infinity
+  );
+  const shares = valid(maxShares) ? Math.max(0, maxShares) : 0;
+  const pmTrade = shares * pmPerShare;
+  const bookStake = fx > 0 && bookEffective > 0 ? shares * fx / bookEffective : 0;
+  const payout = shares * fx;
+  const pmCostRub = pmTrade * fx;
+  const deployedCost = pmCostRub + bookStake;
+  const profit = payout - deployedCost;
+  const roi = deployedCost > 0 ? 100 * profit / deployedCost : null;
+  $("calc-poly-shares").textContent = shares > 0 ? fmt(shares, 2) + " акций" : "—";
+  $("calc-poly-cost").textContent = shares > 0 ? usd(pmTrade) + " · " + rub(pmCostRub) : "стоимость позиции";
+  $("calc-book-stake").textContent = shares > 0 ? rub(bookStake) : "—";
+  $("calc-book-name").textContent = labels(spread.source) + " · " + fmt(odds, 3);
+  $("calc-payout").textContent = shares > 0 ? rub(payout) : "—";
+  $("calc-profit").textContent = shares > 0 ? (profit > 0 ? "+" : "") + rub(profit) : "—";
+  $("calc-profit").className = profit > 0 ? "calc-plus" : profit < 0 ? "calc-minus" : "";
+  $("calc-roi").textContent = valid(roi) ? signed(roi) + "% к сумме двух ставок" : "после расходов";
+  $("calc-poly-left").textContent = polyBank > 0 ? usd(Math.max(0, polyBank - pmTrade)) : "—";
+  $("calc-book-left").textContent = bookBank > 0 ? rub(Math.max(0, bookBank - bookStake)) : "—";
+  $("calc-total-cost").textContent = shares > 0 ? rub(deployedCost) : "—";
+  $("calc-status").textContent = shares <= 0 ? "НЕДОСТАТОЧНО ДАННЫХ" : profit > 0 ? "ПОСЛЕ РАСХОДОВ · ПЛЮС" : "ПОСЛЕ РАСХОДОВ · НЕТ ПЛЮСА";
+  $("calc-status").className = "calc-status " + (profit > 0 ? "calc-plus" : shares > 0 ? "calc-minus" : "");
+  if (!polyBank || !fx || !bookBank) {
+    note.textContent = "Введите баланс USDT на Polymarket, курс его покупки ₽/USDT и баланс букмекера в ₽.";
+  } else if (!shares) {
+    note.textContent = "Проверьте балансы, курс, свежесть котировок и глубину лучшего ask.";
+  } else {
+    const reason = valid(askSize) && shares >= askSize ? "Объём ограничен текущей глубиной ask." : polyBank / pmPerShare <= bookBank * odds / fx ? "Размер ограничен балансом Polymarket." : "Размер ограничен балансом букмекера.";
+    const payoutNote = " Ставки рассчитаны на одинаковую выплату.";
+    const edge = profit > 0 ? " По введённой себестоимости результат после расходов положительный." : " По введённой себестоимости прибыли после расходов нет.";
+    note.textContent = reason + payoutNote + edge + (spread.rulesMatch ? "" : " Совпадение правил расчёта не подтверждено.");
+  }
+}
+
+for (const id of calcFields) {
+  try { const saved = localStorage.getItem("arbpan:" + id); if (saved !== null) $(id).value = saved; } catch {}
+  $(id).addEventListener("input", () => {
+    try { localStorage.setItem("arbpan:" + id, $(id).value); } catch {}
+    renderCalculator();
+  });
 }
 
 function resetFilters() {
@@ -402,14 +522,18 @@ function reflectStatus() {
 
 function renderSources() {
   const sources = state.board?.sources ?? [];
-  $("source-list").replaceChildren(...sources.map(source => {
+  const liveQuotes = new Set((state.board?.rows ?? []).flatMap(row => Object.entries(row.quotes ?? [])
+    .filter(([, q]) => q.active && !q.stale && valid(q.decimal)).map(([name]) => name)));
+  const visible = sources.filter(source => source.name === "polymarket" ? source.status === "online" :
+    source.status === "online" && liveQuotes.has(source.name));
+  $("source-list").replaceChildren(...visible.map(source => {
     const status = node("span", "source-status " + (Object.hasOwn(states, source.status) ? source.status : ""), states[source.status] ?? source.status);
     const head = append(node("header"), node("h2", "", labels(source.name)), status);
     return append(node("article", "source-card"), head, node("p", "", source.detail || "Сообщений пока нет."),
       source.rest_quota ? node("small", "meta", "Общие REST-запросы за 24 ч · " + source.rest_quota.used + " / " + source.rest_quota.limit) : null,
       node("small", "meta", "Обновление · " + date(source.updated_ms)));
   }));
-  if (!sources.length) $("source-list").append(empty("Состояния ещё не получены", "Ожидаем первый ответ сборщика."));
+  if (!visible.length) $("source-list").append(empty("Нет активных источников", "Покажем только букмекеров, у которых есть свежие котировки."));
 }
 
 async function decide(id, approve) {
@@ -534,7 +658,7 @@ function plot(dataSets, isPrice) {
     "aria-label": isPrice ? "История цен контрактов Polymarket в центах" : "Изменения десятичного коэффициента по источникам"});
   for (let i = 0; i <= 3; i++) {
     const value = minY + (maxY - minY) * i / 3;
-    chart.append(svg("line", {x1: left, x2: width-right, y1: y(value), y2: y(value), stroke: "#323a31", "stroke-dasharray": "4 5"}),
+    chart.append(svg("line", {x1: left, x2: width-right, y1: y(value), y2: y(value), stroke: "#404040", "stroke-dasharray": "4 5"}),
       svg("text", {x: left-8, y: y(value)+4, "text-anchor": "end"}, isPrice ? fmt(value * 100, 1) + "¢" : fmt(value)));
   }
   const tickLabel = t => maxX - minX >= 86400000 ? new Intl.DateTimeFormat("ru-RU", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}).format(t) : time(t);

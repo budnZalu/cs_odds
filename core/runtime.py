@@ -10,6 +10,8 @@ from collectors.api_sport import ApiSport
 from collectors.base import Collector
 from collectors.betboom import BetBoom
 from collectors.fonbet import Fonbet
+from collectors.melbet import Melbet
+from collectors.marathon import Marathon
 from collectors.pari import Pari
 from collectors.pinnacle import Pinnacle
 from collectors.polymarket import Polymarket
@@ -42,8 +44,8 @@ class Runtime:
         self.alerts = Telegram(settings, self.store)
         self.collectors: list[Collector] = [
             Polymarket(),
-            ApiSport([BetBoom(), Pari()]),
-            Pinnacle(),
+            ApiSport([BetBoom(), Pari(), Melbet(), Marathon(), Pinnacle()], "esports"),
+            ApiSport([BetBoom(), Pari(), Melbet(), Marathon(), Pinnacle()], "tennis"),
             Fonbet(),
             Winline(),
         ]
@@ -91,9 +93,9 @@ class Runtime:
             headers={"User-Agent": "cs2-odds-scanner/1.0", "Accept-Encoding": "gzip"},
         )
         if self.settings.collect:
-            retired = await self.store("listed_books", ["pinnacle", "fonbet"])
+            retired = await self.store("listed_books", ["fonbet", "winline"])
             await self.store(
-                "retire_book_events", ["pinnacle", "fonbet"], [r["external_id"] for r in retired], False
+                "retire_book_events", ["fonbet", "winline"], [r["external_id"] for r in retired], False
             )
             self.tasks.extend(asyncio.create_task(c.run(self.client, self)) for c in self.collectors)
         else:
