@@ -237,3 +237,14 @@ tbody tr:hover { background: #212121; }
   .tabs a { padding-inline: .5rem; font-size: .875rem; }
   .rule-item summary .cell-sub { display: block; margin: .35rem 0 0; }
 }
+
+#automation .metric strong { font: 600 1.15rem var(--mono); letter-spacing: -.03em; overflow-wrap: anywhere; }
+#automation .auto-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
+#automation .panel .auto-actions, #automation .panel p { margin: 0 1.2rem 1rem; }
+#automation .panel-title { flex-wrap: wrap; gap: .6rem; }
+.auto-actions button { padding: .65rem .85rem; }
+#auto-emergency { background: #ad2438; color: white; border-color: var(--accent); }
+#auto-error { color: var(--bad); }
+#auto-error:empty, #auto-times:empty { display: none; }
+#auto-rows td:nth-child(2) { white-space: normal; min-width: 11rem; }
+.tabs { overflow-x: auto; }

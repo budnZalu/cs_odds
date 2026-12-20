@@ -10,8 +10,8 @@ from collectors.api_sport import ApiSport
 from collectors.base import Collector
 from collectors.betboom import BetBoom
 from collectors.fonbet import Fonbet
-from collectors.melbet import Melbet
 from collectors.marathon import Marathon
+from collectors.melbet import Melbet
 from collectors.pari import Pari
 from collectors.pinnacle import Pinnacle
 from collectors.polymarket import Polymarket
@@ -19,6 +19,7 @@ from collectors.winline import Winline
 from config.settings import ROOT, Settings
 from core.models import SOURCES, Update, now_ms
 from database.repository import Repository
+from execution.engine import Engine
 from notifications.telegram import Telegram
 
 
@@ -41,6 +42,7 @@ class Runtime:
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sqlite")
         self.repo: Repository
         self.tasks: list[asyncio.Task] = []
+        self.engine = Engine(self)
         self.alerts = Telegram(settings, self.store)
         self.collectors: list[Collector] = [
             Polymarket(),
@@ -56,10 +58,25 @@ class Runtime:
 
     async def write(self, updates: list[Update]) -> None:
         if updates:
-            for alert in await self.store("ingest", updates):
+            snapshots = {} if self.engine.running else None
+            generation = self.engine.generation
+            alerts = await self.store("ingest", updates, snapshots)
+            if snapshots and self.engine.running and generation == self.engine.generation:
+                try:
+                    self.engine.observe(snapshots)
+                except (ValueError, KeyError, TypeError):
+                    self.engine.trip("Некорректные данные сигнала")
+                    logging.getLogger("scanner.execution").exception("Signal validation failed")
+            for alert in alerts:
                 self.alerts.offer(*alert)
 
+    def connection_lost(self, name: str):
+        if self.engine.running:
+            self.engine.trip(f"Потеря соединения · {name}")
+
     async def status(self, name: str, state: str, detail: str) -> None:
+        if self.engine.running and state == "error" and (name in self.engine.books or name == "polymarket"):
+            self.engine.trip(f"Потеря соединения · {name}")
         previous = await self.store("status", name, state, detail)
         if previous != state:
             logging.getLogger("scanner.sources").info("%s %s %s", name, state, detail)
@@ -87,6 +104,7 @@ class Runtime:
     async def start(self) -> None:
         configure_logging()
         self.repo = await asyncio.get_running_loop().run_in_executor(self.worker, Repository, self.settings)
+        await self.engine.setup()
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(15, connect=8),
             limits=httpx.Limits(max_connections=12),
@@ -109,6 +127,7 @@ class Runtime:
         for task in self.tasks:
             task.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
+        await self.engine.close()
         await self.client.aclose()
         await self.store("close")
         self.worker.shutdown()

@@ -30,3 +30,38 @@ def compare(poly: dict, book: dict, opposite: dict, minimum_size: float) -> dict
         "gap_pp": 100 * (fair - price),
         "effective_decimal": equivalent,
     }
+
+
+def spreads(row: dict, opposite: dict | None) -> list[dict]:
+    """Pair a canonical outcome with its opposite, independently of settlement eligibility."""
+    poly = row["quotes"].get("polymarket")
+    if not opposite or row["status"] == "ended" or not poly or not poly["active"]:
+        return []
+    if poly.get("ambiguous") or not poly["ask"] or not poly["ask_size"]:
+        return []
+    if poly["event_status"] != row["status"]:
+        return []
+    results = []
+    for source, book in opposite["quotes"].items():
+        if source == "polymarket" or not book["active"] or book.get("ambiguous") or not book["decimal"]:
+            continue
+        if book["event_status"] != row["status"]:
+            continue
+        if (
+            poly["source_best_of"]
+            and book["source_best_of"]
+            and poly["source_best_of"] != book["source_best_of"]
+        ):
+            continue
+        if abs(poly["source_start_ms"] - book["source_start_ms"]) > 7_200_000:
+            continue
+        results.append(
+            {
+                "source": source,
+                "opponent": opposite["outcome"],
+                "percent": 100 * (1 - poly["ask"] - 1 / book["decimal"]),
+                "rulesMatch": bool(poly["rule"] and poly["rule"] == book["rule"]),
+                "stale": poly["stale"] or book["stale"],
+            }
+        )
+    return results

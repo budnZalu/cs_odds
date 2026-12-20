@@ -11,6 +11,7 @@ class Settings(BaseModel):
     db_path: Path = ROOT / "data/scanner.sqlite3"
     rules_path: Path = ROOT / "config/settlement.json"
     collect: bool = True
+    playwright_headless: bool = False
     discovery_s: int = Field(120, ge=30)
     snapshot_s: int = Field(25, ge=5)
     history_s: int = Field(3600, ge=300)

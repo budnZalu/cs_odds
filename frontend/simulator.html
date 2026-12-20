@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тренировочная линия</title>
+<link rel="stylesheet" href="style.css">
+<style>
+main{width:min(48rem,94%);margin:2rem auto} .panel{padding:1rem;margin:1rem 0}
+button,select,input{padding:.7rem;margin:.25rem 0} #matches section{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+#matches h3{grid-column:1/-1} output{display:block;color:var(--text);margin:.7rem 0}
+</style>
+<main>
+<h1>Виртуальная линия</h1>
+<p>Учебный баланс <strong id="balance"></strong> ₽</p>
+<div id="matches" class="panel"></div>
+<div class="panel">
+<h2>Купон</h2>
+<p id="selection">Выберите исход</p>
+<label>Сумма, ₽<input type="number" min=".01" step=".01" id="amount"></label>
+<label>Сценарий<select id="scenario">
+<option value="success">Принять</option><option value="change">Изменить цену</option>
+<option value="reject">Отклонить</option><option value="suspend">Приостановить</option>
+</select></label>
+<button id="move">Обновить коэффициенты</button>
+<button id="confirm" disabled>Подтвердить виртуальную ставку</button>
+<output id="result" aria-live="polite"></output>
+</div></main>
+<script>
+const el = id => document.getElementById(id);
+let selected, balance, matches, expected;
+function draw() {
+  el("balance").textContent = (balance / 100).toFixed(2);
+  el("matches").replaceChildren();
+  matches.forEach((match, index) => {
+    const row = document.createElement("section");
+    const title = document.createElement("h3");
+    title.textContent = match.name;
+    row.append(title);
+    match.teams.forEach((team, side) => {
+      const button = document.createElement("button");
+      button.id = "pick-" + index + "-" + side;
+      button.disabled = match.suspended;
+      button.textContent = team + " · " + (match.suspended ? "Пауза" : match.prices[side]);
+      button.onclick = () => {
+        selected = {match, side, odds:match.prices[side]};
+        el("selection").textContent = button.textContent;
+        el("confirm").disabled = false;
+        el("result").textContent = "";
+        delete el("result").dataset.state;
+      };
+      row.append(button);
+    });
+    el("matches").append(row);
+  });
+}
+function loadLine(data) {
+  balance = data.balance;
+  expected = data.expected;
+  selected = null;
+  matches = [data.match, {name:"East / West", teams:["East","West"], prices:[1.7,2.1]}];
+  el("confirm").disabled = true;
+  el("amount").value = "";
+  el("selection").textContent = "Выберите исход";
+  el("result").textContent = "";
+  delete el("result").dataset.state;
+  el("scenario").value = data.scenario;
+  draw();
+}
+function move() {
+  for (const match of matches) match.prices = match.prices.map(p => +(p + .02).toFixed(4));
+  draw();
+}
+el("move").onclick = move;
+el("confirm").onclick = () => {
+  if (!selected) return;
+  const {match, side, odds} = selected;
+  const mode = el("scenario").value;
+  const stake = Math.round(el("amount").valueAsNumber * 100);
+  if (mode === "change") move();
+  if (mode === "suspend") { match.suspended = true; draw(); }
+  let reason = "";
+  if (expected && (match !== matches[0] || side !== 1 || stake !== expected.stake || odds !== expected.odds))
+    reason = "Параметры купона изменились";
+  else if (match.suspended) reason = "Рынок приостановлен";
+  else if (odds !== match.prices[side]) reason = "Изменился коэффициент";
+  else if (mode === "reject") reason = "Купон отклонён";
+  else if (!(stake > 0 && stake <= balance)) reason = "Проверьте сумму";
+  if (!reason) balance -= stake;
+  const result = el("result");
+  result.dataset.stake = stake;
+  result.dataset.price = match.prices[side];
+  result.dataset.state = reason ? "REJECTED" : "FILLED";
+  result.textContent = reason || "Виртуальная ставка принята";
+  el("confirm").disabled = true;
+  selected = null;
+  draw();
+};
+loadLine({balance:5000000,match:{name:"North / South",teams:["North","South"],prices:[1.85,2]},scenario:"success"});
+</script>
+</html>

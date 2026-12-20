@@ -1,7 +1,7 @@
 import json
 
 from config.settings import Settings
-from core.discrepancies import compare
+from core.discrepancies import compare, spreads
 from core.latency import movement
 from core.matching import match
 from core.models import SOURCES, Event, Market, Quote, Update, now_ms
@@ -321,7 +321,7 @@ class Repository:
                 )
         return tick, direction, pct
 
-    def ingest(self, updates: list[Update]) -> list:
+    def ingest(self, updates: list[Update], snapshots: dict | None = None) -> list:
         alerts = []
         has_peers = {}
         try:
@@ -362,6 +362,8 @@ class Repository:
                     if changed and has_peers[pair_key]:
                         at = now_ms()
                         rows = self._board_rows(at, canonical, market.number)
+                        if snapshots is not None:
+                            snapshots[canonical, market.number] = rows
                         self._episodes(rows, at, alerts)
                         for move in moves:
                             self._reaction(rows, move, alerts)
@@ -468,7 +470,9 @@ class Repository:
             quotes[record["source"]] = q
         for (eid, number, side), row in groups.items():
             poly = row["quotes"].get("polymarket")
-            opposite = groups.get((eid, number, 1 - side), {}).get("quotes", {})
+            other = groups.get((eid, number, 1 - side))
+            row["spreads"] = spreads(row, other)
+            opposite = other["quotes"] if other else {}
             for source, quote in row["quotes"].items():
                 if source == "polymarket" or source not in opposite:
                     continue

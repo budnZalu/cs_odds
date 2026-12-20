@@ -19,6 +19,7 @@
       <nav class="tabs" aria-label="Основная навигация">
         <a href="#board" data-tab="board">Линия</a>
         <a href="#calculator" data-tab="calculator">Калькулятор</a>
+        <a href="#automation" data-tab="automation">Автоматизация</a>
         <a href="#archive" data-tab="archive">Архив</a>
         <a href="#sources" data-tab="sources">Источники</a>
         <a href="#review" data-tab="review">Проверка<span id="review-count" class="count" hidden></span></a>
@@ -84,6 +85,34 @@
           <div class="calc-breakdown"><span>Останется на Polymarket <b id="calc-poly-left">—</b></span><span>Останется у букмекера <b id="calc-book-left">—</b></span><span>Задействовано в двух ставках <b id="calc-total-cost">—</b></span></div>
           <p class="calc-disclaimer">Рыночный сбор за сделку учитывается автоматически, если передан Polymarket для выбранного рынка. Количество USDT/USDC считается эквивалентным 1:1; если после обмена зачислена другая сумма, введите именно зачисленную сумму. Результат также зависит от фактического исполнения и совпадения правил.</p>
         </section>
+      </div>
+    </section>
+
+    <section id="automation" class="view" hidden>
+      <div class="section-head"><div><h1>Автоматизация</h1>
+        <p id="auto-state" class="sub" role="status">Подключение…</p></div>
+        <div class="auto-actions"><button id="auto-start" disabled>Запустить симуляцию</button>
+          <button id="auto-stop" disabled>Остановить</button><button id="auto-emergency">Экстренная остановка</button></div>
+      </div>
+      <div class="metrics">
+        <article class="metric"><span>Chromium</span><strong id="auto-browser">—</strong></article>
+        <article class="metric"><span>Polymarket</span><strong id="auto-poly">—</strong></article>
+        <article class="metric"><span>Виртуальный баланс</span><strong id="auto-balance">—</strong><small id="auto-wallets"></small></article>
+        <article class="metric"><span>Расчётный результат</span><strong id="auto-pnl">—</strong><small id="auto-total"></small></article>
+      </div>
+      <div class="panel detail-section">
+        <div class="panel-title"><h2>Локальный купон</h2><a href="/static/simulator.html" target="_blank" rel="noopener" class="inline-link">Отдельная тренировка</a></div>
+        <div class="auto-actions"><label>Исполнитель<select id="auto-source"><option value="pari">PARI</option><option value="marathon">Marathon</option><option value="melbet">Melbet</option></select></label>
+        <label>Тестовый сценарий<select id="auto-scenario"><option value="success">Обе стороны приняты</option><option value="change">Изменение цены</option><option value="reject">Отказ БК</option><option value="suspend">Приостановка рынка</option><option value="liquidity">Недостаточная ликвидность</option><option value="partial">Частичное исполнение</option><option value="disconnect">Обрыв связи</option></select></label>
+        <button id="auto-demo" disabled>Подать тестовый сигнал</button></div>
+        <p class="meta" id="auto-executors"></p><p id="auto-error" role="alert"></p>
+      </div>
+      <div class="panel">
+        <div class="panel-title"><h2>Операции</h2><span id="auto-queue" class="meta"></span></div>
+        <p id="auto-active"></p><p class="meta" id="auto-times"></p>
+        <div class="scrollbox"><table><thead><tr><th>Матч и рынок</th><th>Статус и причина</th><th>Сигнал</th>
+          <th>Polymarket · цена и время</th><th>БК · цена и время</th><th>Итог / задержка</th><th>ID операции</th>
+        </tr></thead><tbody id="auto-rows"></tbody></table></div>
       </div>
     </section>
 

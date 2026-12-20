@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from config.settings import ROOT, Settings
 from core.runtime import Runtime
+from execution.routes import router as automation
 
 
 class Decision(BaseModel):
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await runtime.stop()
 
     app = FastAPI(title="CS2 Odds Scanner", version="1.0", lifespan=lifespan)
+    app.include_router(automation)
     app.mount("/static", StaticFiles(directory=ROOT / "frontend"), name="static")
 
     @app.get("/", include_in_schema=False)

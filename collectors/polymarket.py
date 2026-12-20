@@ -314,6 +314,8 @@ class Polymarket:
                         delay = 1
             except Exception as exc:  # noqa: BLE001 -- supervise the long-lived connection.
                 self.healthy_streams.discard(channel)
+                if hasattr(sink, "connection_lost"):
+                    sink.connection_lost("Polymarket")
                 available = (
                     self.healthy_streams or time.monotonic() - self.last_rest < 2 * sink.settings.snapshot_s
                 )

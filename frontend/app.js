@@ -1,3 +1,4 @@
+import { automation } from "./automation.mjs";
 import { orderSpreads, spreadFor } from "./spread.mjs";
 
 const $ = id => document.getElementById(id);
@@ -148,7 +149,7 @@ function route() {
   const hash = location.hash.slice(1);
   const match = /^event\/(\d+)$/.exec(hash);
   if (match) return {view: "detail", id: match[1]};
-  return {view: ["sources", "review", "archive", "calculator"].includes(hash) ? hash : "board"};
+  return {view: ["sources", "review", "archive", "calculator", "automation"].includes(hash) ? hash : "board"};
 }
 
 function navigate() {
@@ -158,6 +159,7 @@ function navigate() {
     if (tab.dataset.tab === (view === "detail" ? "board" : view)) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
+  automation(view === "automation");
   if (view === "detail" && id !== state.detailId) {
     state.detailId = id;
     state.detail = null;

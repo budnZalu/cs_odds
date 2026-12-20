@@ -324,6 +324,8 @@ class ApiSport:
             except Exception as exc:  # noqa: BLE001 -- retry stream independently from REST.
                 self.ws_online = False
                 self.ws_note = f"WebSocket · {error_text(exc)}"
+                if hasattr(sink, "connection_lost"):
+                    sink.connection_lost("API-SPORT")
                 await self.report(sink, True)
                 await asyncio.sleep(3600 if isinstance(exc, PermissionError) else delay)
                 delay = min(delay * 2, 120)
