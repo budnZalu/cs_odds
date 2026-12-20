@@ -1,5 +1,6 @@
 import csv
 import json
+import math
 import sqlite3
 from contextlib import asynccontextmanager
 from io import StringIO
@@ -12,11 +13,17 @@ from pydantic import BaseModel
 
 from config.settings import ROOT, Settings
 from core.runtime import Runtime
+from database.quota import REFRESH_COST
 from execution.routes import router as automation
 
 
 class Decision(BaseModel):
     approve: bool
+
+
+class SportRefresh(BaseModel):
+    # Reject old tabs that still advertise a single request.
+    scope: Literal["all"]
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -45,6 +52,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for q in row["quotes"].values():
                 q.pop("terms", None)
         return data
+
+    @app.post("/api/api-sport/refresh")
+    async def refresh_sport(request: Request, body: SportRefresh):
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            raise HTTPException(403, "Требуется локальная страница сканера")
+        runtime = request.app.state.runtime
+        if not runtime.settings.collect or not runtime.settings.api_sport_key.get_secret_value():
+            raise HTTPException(409, "Проверьте COLLECT и API_SPORT_KEY в .env")
+        if any(feed.rest_lock.locked() for feed in runtime.api_sport.values()):
+            raise HTTPException(409, "Обновление уже выполняется. Новый запрос не отправлен.")
+        results, wait_ms = await runtime.refresh_sports()
+        if wait_ms:
+            raise HTTPException(
+                429, f"Для обновления нужны {REFRESH_COST} доступных запроса. Запросы не отправлены.",
+                headers={"Retry-After": str(math.ceil(wait_ms / 1000))},
+            )
+        return {"results": results, "quota": await runtime.store("api_sport_quota")}
 
     @app.get("/api/archive")
     async def archive(

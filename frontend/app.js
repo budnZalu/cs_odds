@@ -251,7 +251,6 @@ function metrics(rows, matching) {
   $("metric-live").textContent = new Set(rows.filter(r => r.status === "live").map(r => r.event_id)).size;
   const sources = state.board.sources ?? [];
   $("metric-sources").textContent = sources.filter(s => s.status === "online").length + " / " + sources.length;
-  $("metric-sources-note").textContent = "из всех источников";
   const best = matching.reduce((top, {spread}) =>
     spread && !spread.stale && spread.percent > 0 && orderSpreads(spread, top) < 0 ? spread : top, null);
   $("metric-spread").textContent = best ? "ПЛЮС " + signed(best.percent) + " %" : "—";
@@ -524,7 +523,58 @@ function reflectStatus() {
   for (const button of $("statuses").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.status === state.status));
 }
 
+let sendingRequest = false;
+
+function renderRequest() {
+  const quota = state.board?.api_sport;
+  if (!quota) return;
+  const left = Math.max(0, quota.limit - quota.used);
+  $("request-quota").textContent = `Осталось ${left} из ${quota.limit} · за последние 24 ч использовано ${quota.used}`;
+  const reason = !quota.collect ? "Сбор отключён. Включите COLLECT в .env." :
+    !quota.configured ? "Укажите API_SPORT_KEY в .env и перезапустите сканер." :
+    quota.limit < 4 ? "Для обновления установите лимит не менее 4 запросов." :
+    quota.available_at ? "Обновление будет доступно " + date(quota.available_at) + "." : "";
+  const mode = quota.auto_poll ? "Автоопрос включён и тоже расходует квоту." : "Автоопрос выключен.";
+  $("request-note").textContent = reason || `${mode} Загружаем первую страницу каждой линии. Дальше цены обновляются через WebSocket.`;
+  $("request-send").disabled = sendingRequest || Boolean(reason) || left < 4;
+  $("request-send").textContent = sendingRequest ? "Обновляем…" : "Обновить всё · 4 запроса";
+}
+
+$("request-send").addEventListener("click", async event => {
+  if (sendingRequest || event.detail > 1 || $("request-send").disabled) return;
+  const result = $("request-result");
+  sendingRequest = true;
+  result.textContent = "";
+  result.className = "";
+  renderRequest();
+  try {
+    const response = await fetch("/api/api-sport/refresh", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({scope: "all"}), signal: AbortSignal.timeout(45000)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Ошибка обновления");
+    state.board.api_sport = data.quota;
+    result.replaceChildren(...data.results.map(item => {
+      const title = sportName(item.sport) + " · " + (item.status === "live" ? "LIVE" : "Прематч");
+      const pages = item.total_pages > 1 ? ` · стр. 1 из ${item.total_pages}` : "";
+      const summary = item.error ? "Ошибка · " + item.error : `Матчей ${item.matches}${pages}`;
+      return append(node("article", item.error ? "failed" : ""), node("span", "", title), node("strong", "", summary));
+    }));
+    $("request-result").setAttribute("aria-label", "Результат обновления в " + time(now()));
+  } catch (error) {
+    result.className = "failed";
+    result.textContent = error instanceof TypeError || error.name === "TimeoutError"
+      ? "Нет ответа от сканера. Проверьте счётчик перед повторным запросом." : error.message;
+  } finally {
+    await refresh();
+    sendingRequest = false;
+    renderRequest();
+  }
+});
+
 function renderSources() {
+  renderRequest();
   const sources = state.board?.sources ?? [];
   const liveQuotes = new Set((state.board?.rows ?? []).flatMap(row => Object.entries(row.quotes ?? [])
     .filter(([, q]) => q.active && !q.stale && valid(q.decimal)).map(([name]) => name)));
@@ -534,7 +584,6 @@ function renderSources() {
     const status = node("span", "source-status " + (Object.hasOwn(states, source.status) ? source.status : ""), states[source.status] ?? source.status);
     const head = append(node("header"), node("h2", "", labels(source.name)), status);
     return append(node("article", "source-card"), head, node("p", "", source.detail || "Сообщений пока нет."),
-      source.rest_quota ? node("small", "meta", "Общие REST-запросы за 24 ч · " + source.rest_quota.used + " / " + source.rest_quota.limit) : null,
       node("small", "meta", "Обновление · " + date(source.updated_ms)));
   }));
   if (!visible.length) $("source-list").append(empty("Нет активных источников", "Покажем только букмекеров, у которых есть свежие котировки."));

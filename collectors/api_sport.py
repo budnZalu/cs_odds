@@ -1,4 +1,4 @@
-"""API-SPORT: shared discovery for CS2 and one socket for all discovered matches."""
+"""API-SPORT: one shared bookmaker request per page and a socket per sport."""
 
 import asyncio
 import json
@@ -116,6 +116,8 @@ class ApiSport:
         self.last_rest: int | None = None
         self.last_report = 0.0
         self.lock = asyncio.Lock()
+        self.rest_lock = asyncio.Lock()
+        self.stages: dict[int, str] = {}
 
     async def report(self, sink: Sink, force: bool = False) -> None:
         if not force and time.monotonic() - self.last_report < 15:
@@ -132,12 +134,15 @@ class ApiSport:
             for note in (self.rest_note, self.ws_note):
                 if note:
                     detail += " · " + note
-            await sink.status(book.name, state, detail)
+            await sink.status(book.name, state, detail, sport=self.sport)
 
     async def page(self, client: httpx.AsyncClient, sink: Sink, status: str, page: int) -> dict:
         wait = await sink.store("reserve_api_sport")
         if wait:
             raise RestPause(wait / 1000, "Достигнут лимит REST, ожидание свободного запроса")
+        return await self._reserved_page(client, sink, status, page)
+
+    async def _reserved_page(self, client: httpx.AsyncClient, sink: Sink, status: str, page: int) -> dict:
         response = await client.get(
             f"{URL}/{self.sport}/matches",
             headers={"Authorization": sink.settings.api_sport_key.get_secret_value()},
@@ -170,6 +175,7 @@ class ApiSport:
             if update is not None:
                 updates.append(update)
         await sink.write(updates)
+        self.stages[identity] = PLAYING[match["status"]]
         for u in updates:
             key = identity, u.event.source
             self.known.add(key)
@@ -187,24 +193,64 @@ class ApiSport:
         self.counts = {k: v for k, v in self.counts.items() if k[0] not in ids}
         for i in ids:
             self.ws_seen.pop(i, None)
+            self.stages.pop(i, None)
+
+    def _parse_page(self, data: dict) -> tuple[dict, int]:
+        received = now_ms()
+        matches, pages = data["matches"], int(data["totalPages"])
+        if not isinstance(matches, list) or not 0 <= pages <= 100:
+            raise ValueError("Invalid or incomplete API-SPORT page")
+        found = {}
+        for raw in matches:
+            if self.sport == "esports" and (raw.get("category") or {}).get("id") != CS2_CATEGORY:
+                continue
+            if raw.get("status") in PLAYING:
+                found[int(raw["id"])] = (raw, received)
+        return found, pages
 
     async def poll(self, client: httpx.AsyncClient, sink: Sink) -> None:
+        """Optional scheduler scans all pages and reserves each request individually."""
+        async with self.rest_lock:
+            started = now_ms()
+            found = {}
+            for stage in PLAYING:
+                current = 1
+                while True:
+                    rows, pages = self._parse_page(await self.page(client, sink, stage, current))
+                    found.update(rows)
+                    if current >= pages:
+                        break
+                    current += 1
+            await self._apply_pages(sink, started, found, set(PLAYING.values()))
+
+    async def refresh_reserved(self, client: httpx.AsyncClient, sink: Sink) -> list[dict]:
+        """Use the two first-page requests already reserved for this sport."""
         started = now_ms()
-        found = {}
-        for stage in PLAYING:
-            page = 1
-            while True:
-                data = await self.page(client, sink, stage, page)
-                received = now_ms()
-                matches, pages = data["matches"], int(data["totalPages"])
-                if not isinstance(matches, list) or not 0 <= pages <= 100:
-                    raise ValueError("Invalid or incomplete API-SPORT page")
-                for raw in matches:
-                    if (self.sport != "esports" or (raw.get("category") or {}).get("id") == CS2_CATEGORY) and raw.get("status") in PLAYING:
-                        found[int(raw["id"])] = (raw, received)
-                if page >= pages:
-                    break
-                page += 1
+
+        async def first_page(stage: str):
+            return self._parse_page(await self._reserved_page(client, sink, stage, 1))
+
+        pages = await asyncio.gather(*(first_page(stage) for stage in PLAYING), return_exceptions=True)
+        found, complete, results = {}, set(), []
+        for stage, page in zip(PLAYING.values(), pages):
+            item = {"sport": "cs2" if self.sport == "esports" else "tennis", "status": stage}
+            if isinstance(page, BaseException):
+                if not isinstance(page, Exception):
+                    raise page
+                item["error"] = str(page) if isinstance(page, RestPause) else error_text(page)
+            else:
+                rows, total_pages = page
+                # Process LIVE last if a match transitioned between the requests.
+                found.update(rows)
+                if total_pages <= 1:
+                    complete.add(stage)
+                item.update(matches=len(rows), total_pages=total_pages)
+            results.append(item)
+        if complete or found:
+            await self._apply_pages(sink, started, found, complete)
+        return results
+
+    async def _apply_pages(self, sink: Sink, started: int, found: dict, complete: set[str]) -> None:
         async with self.lock:
             self.removed = {i: t for i, t in self.removed.items() if t >= started}
             for identity in self.removed:
@@ -213,6 +259,9 @@ class ApiSport:
                 if self.ws_seen.get(identity, 0) < started and isinstance(raw.get("oddsBk"), dict):
                     await self.publish(sink, metadata(raw, self.sport), raw["oddsBk"], at, full=True)
             desired = set(found)
+            # A failed or truncated stage cannot prove that a previous match disappeared.
+            if len(complete) < len(PLAYING):
+                desired.update(i for i in self.desired if self.stages.get(i) not in complete)
             # A socket update can race the two REST queries while a match enters LIVE.
             desired.update(i for i, t in self.ws_seen.items() if t >= started and i in self.desired)
             await self.retire(sink, (self.desired | {k[0] for k in self.known}) - desired)
@@ -311,6 +360,8 @@ class ApiSport:
                         try:
                             message = json.loads(await asyncio.wait_for(ws.recv(), 5))
                         except TimeoutError:
+                            # Publish the initial snapshots even when the line stays quiet.
+                            await self.report(sink)
                             continue
                         if message.get("type") == "error":
                             if message.get("code") == "NO_ACCESS":
@@ -341,6 +392,11 @@ class ApiSport:
             if number.isdigit():
                 self.known.add((int(number), row["source"]))
                 self.desired.add(int(number))
+                self.stages[int(number)] = row["status"]
+        if not sink.settings.api_sport_auto_poll:
+            await self.report(sink, True)
+            await self.stream(sink)
+            return
         worker = asyncio.create_task(self.stream(sink))
         retry = 60
         try:

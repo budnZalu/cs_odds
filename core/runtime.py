@@ -18,6 +18,7 @@ from collectors.polymarket import Polymarket
 from collectors.winline import Winline
 from config.settings import ROOT, Settings
 from core.models import SOURCES, Update, now_ms
+from database.quota import REFRESH_COST
 from database.repository import Repository
 from execution.engine import Engine
 from notifications.telegram import Telegram
@@ -44,13 +45,28 @@ class Runtime:
         self.tasks: list[asyncio.Task] = []
         self.engine = Engine(self)
         self.alerts = Telegram(settings, self.store)
+        self.api_sport = {
+            sport: ApiSport([BetBoom(), Pari(), Melbet(), Marathon(), Pinnacle()], sport)
+            for sport in ("esports", "tennis")
+        }
+        self.book_reports: dict[str, dict[str, tuple[str, str]]] = {}
         self.collectors: list[Collector] = [
             Polymarket(),
-            ApiSport([BetBoom(), Pari(), Melbet(), Marathon(), Pinnacle()], "esports"),
-            ApiSport([BetBoom(), Pari(), Melbet(), Marathon(), Pinnacle()], "tennis"),
+            *self.api_sport.values(),
             Fonbet(),
             Winline(),
         ]
+
+    async def refresh_sports(self) -> tuple[list[dict], int]:
+        cs2, tennis = self.api_sport["esports"], self.api_sport["tennis"]
+        async with cs2.rest_lock, tennis.rest_lock:
+            wait_ms = await self.store("reserve_api_sport", REFRESH_COST)
+            if wait_ms:
+                return [], wait_ms
+            first, second = await asyncio.gather(
+                cs2.refresh_reserved(self.client, self), tennis.refresh_reserved(self.client, self)
+            )
+            return first + second, 0
 
     async def store(self, method: str, *args) -> Any:
         fn = getattr(self.repo, method)
@@ -74,7 +90,14 @@ class Runtime:
         if self.engine.running:
             self.engine.trip(f"Потеря соединения · {name}")
 
-    async def status(self, name: str, state: str, detail: str) -> None:
+    async def status(self, name: str, state: str, detail: str, *, sport: str | None = None) -> None:
+        if sport:
+            # A refresh of one sport must not hide a bookmaker active in the other.
+            reports = self.book_reports.setdefault(name, {})
+            reports[sport] = state, detail
+            states = {s for s, _ in reports.values()}
+            state = "online" if "online" in states else "error" if "error" in states else "idle"
+            detail = " / ".join(note for _, note in reports.values())
         if self.engine.running and state == "error" and (name in self.engine.books or name == "polymarket"):
             self.engine.trip(f"Потеря соединения · {name}")
         previous = await self.store("status", name, state, detail)

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0b0d">
   <title>ARBPAN · котировки и калькулятор</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261209f">
-  <script type="module" src="/static/app.js?v=20261209f"></script>
+  <link rel="stylesheet" href="/static/style.css?v=20261220b">
+  <script type="module" src="/static/app.js?v=20261220b"></script>
 </head>
 <body>
   <a class="skip" href="#main">К содержимому</a>
@@ -39,7 +39,7 @@
         <article class="metric highlight"><span class="metric-label">Лучший свежий спред</span><strong id="metric-spread">—</strong><small id="metric-spread-note">Нет свежего плюсового спреда</small></article>
         <article class="metric"><span class="metric-label"><span class="live-marker" aria-hidden="true"></span>В эфире</span><strong id="metric-live">—</strong><small>матчей LIVE</small></article>
         <article class="metric"><span class="metric-label">События с ценами</span><strong id="metric-events">—</strong><small id="metric-events-note">LIVE и Prematch</small></article>
-        <article class="metric"><span class="metric-label">Источники онлайн</span><strong id="metric-sources">—</strong><small id="metric-sources-note">подключения</small></article>
+        <article class="metric"><span class="metric-label">Источники онлайн</span><strong id="metric-sources">—</strong><small><a class="inline-link" href="#sources" id="metric-sources-note">Обновить БК</a></small></article>
       </div>
       <div class="panel board-panel">
         <div class="panel-title"><div class="title-group"><span class="corner" aria-hidden="true"></span><h2>Линия матчей</h2></div><div class="segment" id="statuses" aria-label="Статус матча" role="group"><button type="button" data-status="" aria-pressed="true">Все</button><button type="button" data-status="live" aria-pressed="false">LIVE</button><button type="button" data-status="prematch" aria-pressed="false">Prematch</button></div></div>
@@ -125,6 +125,18 @@
 
     <section id="sources" class="view" hidden>
       <div class="section-head"><div><h1>Источники данных</h1><p class="sub">Состояние подключений и последнее сообщение сборщика</p></div></div>
+      <section class="panel sport-request" aria-labelledby="request-title">
+        <div class="panel-title">
+          <div class="title-group"><span class="corner" aria-hidden="true"></span><h2 id="request-title">API-SPORT</h2></div>
+          <span id="request-quota"></span>
+        </div>
+        <div class="request-actions">
+          <button type="button" id="request-send" disabled>Обновить всё · 4 запроса</button>
+          <span>CS2 и теннис · прематч и LIVE · все БК</span>
+        </div>
+        <p id="request-note">Загружаем состояние квоты…</p>
+        <div id="request-result" role="status"></div>
+      </section>
       <div id="source-list" class="source-grid"></div>
     </section>
 

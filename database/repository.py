@@ -8,7 +8,7 @@ from core.models import SOURCES, Event, Market, Quote, Update, now_ms
 from core.normalization import clean, team
 from core.probability import fair_probability
 from database.models import connect
-from database.quota import DAY_MS, reserve
+from database.quota import DAY_MS, REFRESH_COST, reserve
 
 
 class Repository:
@@ -49,8 +49,8 @@ class Repository:
                 )
         return previous["status"]
 
-    def reserve_api_sport(self) -> int:
-        return reserve(self.db, self.settings.api_sport_daily_limit, now_ms())
+    def reserve_api_sport(self, amount: int = 1) -> int:
+        return reserve(self.db, self.settings.api_sport_daily_limit, now_ms(), amount)
 
     def pause_api_sport(self, until_ms: int) -> None:
         with self.db:
@@ -62,7 +62,7 @@ class Repository:
 
     def listed_books(self, sources: list[str]) -> list[dict]:
         return self.rows(
-            """SELECT source,external_id FROM source_events WHERE listed=1
+            """SELECT source,external_id,json_extract(payload,'$.status') AS status FROM source_events WHERE listed=1
             AND source IN (SELECT value FROM json_each(?))""",
             (json.dumps(sources),),
         )
@@ -636,14 +636,30 @@ class Repository:
                 self._episodes(self._board_rows(at, eid, number), at, [])
         self._catalog = {k: v for k, v in self._catalog.items() if k[0] != "polymarket" or k[1] in active_ids}
 
-    def sources(self) -> list[dict]:
+    def api_sport_quota(self) -> dict:
+        at = now_ms()
+        limit = self.settings.api_sport_daily_limit
+        stamps = self.rows(
+            "SELECT reserved_ms FROM api_sport_requests WHERE reserved_ms>? ORDER BY reserved_ms",
+            (at - DAY_MS,),
+        )
+        pause = self.one("SELECT until_ms FROM api_sport_pause WHERE id=1 AND until_ms>?", (at,))
+        until = pause[0] if pause else 0
+        needed = len(stamps) + REFRESH_COST - limit
+        if limit >= REFRESH_COST and needed > 0:
+            until = max(until, stamps[needed - 1]["reserved_ms"] + DAY_MS)
+        return {
+            "used": len(stamps), "limit": limit, "available_at": until or None, "refresh_cost": REFRESH_COST,
+            "configured": bool(self.settings.api_sport_key.get_secret_value()),
+            "collect": self.settings.collect, "auto_poll": self.settings.api_sport_auto_poll,
+        }
+
+    def sources(self, quota: dict | None = None) -> list[dict]:
         rows = self.rows("SELECT * FROM bookmakers")
-        used = self.one("SELECT count(*) FROM api_sport_requests WHERE reserved_ms>?", (now_ms() - DAY_MS,))[
-            0
-        ]
+        quota = quota or self.api_sport_quota()
         for row in rows:
             if row["name"] in ("betboom", "pari"):
-                row["rest_quota"] = {"used": used, "limit": self.settings.api_sport_daily_limit}
+                row["rest_quota"] = {"used": quota["used"], "limit": quota["limit"]}
         return rows
 
     def orderbook(self, token: str, at_ms: int | None) -> dict | None:
@@ -689,6 +705,7 @@ class Repository:
 
     def board(self) -> dict:
         at = now_ms()
+        quota = self.api_sport_quota()
         rows = self._board_rows(at)
         self._durations(rows, at)
         reviews = self.rows("""SELECT r.id,s.source,s.external_id,json_extract(s.payload,'$.home') home,
@@ -701,7 +718,8 @@ class Repository:
             "stale_s": self.settings.stale_s,
             "prematch_stale_s": self.settings.prematch_stale_s,
             "rows": rows,
-            "sources": self.sources(),
+            "sources": self.sources(quota),
+            "api_sport": quota,
             "reviews": reviews,
             "review_count": len(reviews),
         }

@@ -23,6 +23,7 @@ class Settings(BaseModel):
     move_pct: float = Field(5.0, gt=0)
     reaction_s: int = Field(60, ge=1)
     api_sport_key: SecretStr = SecretStr("")
+    api_sport_auto_poll: bool = False
     api_sport_poll_s: int = Field(3600, ge=60)
     api_sport_daily_limit: int = Field(100, ge=0, le=100)
     telegram_token: SecretStr = SecretStr("")
