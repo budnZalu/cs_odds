@@ -315,7 +315,7 @@ function quoteCell(q, poly = false) {
 
 function spreadCell(pair, row) {
   if (!pair) return cell("НЕТ ПАРЫ", null, "spread-value unavailable",
-    row.sport === "tennis" ? "Для тенниса сейчас нет сопоставимого Polymarket рынка" : "Нет двух свежих противоположных котировок");
+    !row.quotes?.polymarket ? "Для матча нет сопоставленного рынка Polymarket" : "Нет двух доступных противоположных котировок с одинаковым статусом матча");
   if (pair.stale) return cell("УСТАРЕЛО", "цена требует обновления", "spread-value unavailable",
     "Сопоставленная пара устарела; обновите котировки перед расчётом");
   if (pair.percent <= 0) return cell("НЕТ ПЛЮСА", pair.rulesMatch ? "пара найдена · до комиссий" : "пара найдена · правила не сверены", "spread-value no-plus",
@@ -328,6 +328,7 @@ function boardRow(entry, available) {
   const r = entry.row;
   const c = entry.comp;
   const poly = r.quotes?.polymarket;
+  const askStatus = !poly ? "Нет рынка" : quality(poly) || (!valid(poly.ask) ? "Нет заявок на продажу" : "");
   const updated = newest(r) || null;
   const status = node("span", "pill " + (r.status === "live" ? "live" : ""), statuses[r.status] ?? r.status);
   const n = c?.gap_pp;
@@ -338,7 +339,8 @@ function boardRow(entry, available) {
     cell(sportName(r.sport), null, "sport-tag"),
     cell(eventLink(r), r.tournament || "Турнир не указан"),
     cell(status, date(r.start_ms)),
-    cell(price(poly?.ask), r.outcome, quality(poly) ? "unavailable" : "num", "Лучшая цена покупки Polymarket"),
+    cell(valid(poly?.ask) ? price(poly.ask) : askStatus, r.outcome, askStatus ? "unavailable" : "num",
+      !poly ? "Для матча нет сопоставленного рынка Polymarket" : askStatus || "Лучшая цена покупки Polymarket"),
     cell(append(node("span", "book-name", quoteSource ? labels(quoteSource) : "—"), bookQuote)),
     spreadCell(pair, r),
     cell(signed(n), c ? labels(c.bookmaker) : null, valid(n) ? n >= 0 ? "positive" : "negative" : "unavailable",

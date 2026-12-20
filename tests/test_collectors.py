@@ -8,6 +8,81 @@ import pytest
 from collectors.base import error_text, retry_delay
 from collectors.polymarket import Book, Polymarket, instruments
 from core.models import now_ms
+from tests.conftest import update
+
+
+@pytest.fixture
+def tennis_event():
+    return {
+        "id": "tennis-1",
+        "sport": {"sport": "utr"},
+        "tags": [{"slug": "tennis"}],
+        "title": "UTR: Noble Renfrow vs. Kanan Gasimov",
+        "startTime": now_ms() + 3_600_000,
+        "teams": [
+            {"name": "Kanan Gasimov", "ordering": "away"},
+            {"name": "Noble Renfrow", "ordering": "home"},
+        ],
+        "markets": [
+            {
+                "id": "tennis-market",
+                "conditionId": "tennis-condition",
+                "active": True,
+                "acceptingOrders": True,
+                "enableOrderBook": True,
+                "sportsMarketType": "moneyline",
+                "groupItemTitle": None,
+                "outcomes": '["Kanan Gasimov", "Noble Renfrow"]',
+                "version": "v2",
+                "positionIds": ["111", "222"],
+            }
+        ],
+    }
+
+
+def test_tennis_market_scope(tennis_event):
+    for league in ("utr", "atp", "itf", "wta", "wta-doubles", "atp-doubles", None):
+        parsed = instruments(tennis_event | {"sport": {"sport": league}})
+        assert parsed["222"].event.sport == "tennis" and parsed["222"].market.number == 0
+        assert parsed["222"].side == 0 and parsed["111"].side == 1
+    market = tennis_event["markets"][0]
+    for change in (
+        {"sportsMarketType": "tennis_first_set_winner"},
+        {"sportsMarketType": "child_moneyline", "groupItemTitle": "Map 1 Winner"},
+        {"groupItemTitle": "Set 1 Winner"},
+        {"outcomes": ["Yes", "No"]},
+        {"acceptingOrders": False},
+    ):
+        assert not instruments(tennis_event | {"markets": [market | change]})
+
+
+@pytest.mark.parametrize("poly_first", [False, True])
+def test_tennis_ask_and_opposite_book_on_board(repo, tennis_event, poly_first):
+    poly = Polymarket()
+    poly.catalog = instruments(tennis_event)
+    at = now_ms()
+    updates = []
+    for token, asks in (("111", []), ("222", [{"price": ".46", "size": "30"}])):
+        frame = {"event_type": "book", "asset_id": token, "timestamp": at, "bids": [], "asks": asks}
+        updates.extend(poly.apply_frame(frame, at, 5))
+    book = update(
+        "pari",
+        at,
+        sport="tennis",
+        home="Kanan Gasimov",
+        away="Noble Renfrow",
+        tournament="UTR PTT Nashville Men 03",
+        start_ms=tennis_event["startTime"],
+    )
+    repo.ingest(updates + [book] if poly_first else [book] + updates)
+    rows = {r["outcome"]: r for r in repo.board()["rows"]}
+    row = rows["Noble Renfrow"]
+    assert row["tournament"] == book.event.tournament
+    assert row["quotes"]["polymarket"]["ask"] == 0.46
+    assert row["spreads"][0]["opponent"] == "Kanan Gasimov"
+    assert row["spreads"][0]["percent"] == pytest.approx(100 * (1 - 0.46 - 1 / 1.9))
+    assert rows["Kanan Gasimov"]["quotes"]["polymarket"]["ask"] is None
+    assert not rows["Kanan Gasimov"]["spreads"]
 
 
 def test_gamma_versions_outcome_alignment_and_scope(fixture_json):
@@ -96,7 +171,7 @@ def test_websocket_preserves_quote_age_and_resolves(fixture_json):
     assert not p.apply_frame(snap, at + 12, 5)
 
 
-def test_pagination_discovery(fixture_json):
+def test_pagination_discovery(fixture_json, tennis_event):
     async def case():
         first, second = fixture_json("gamma")
         paths = []
@@ -105,6 +180,11 @@ def test_pagination_discovery(fixture_json):
             paths.append(r.url.path)
             if r.url.path == "/sports":
                 return httpx.Response(200, json=[{"sport": "cs2", "primaryTagId": 100780}])
+            if r.url.path == "/tags/slug/tennis":
+                return httpx.Response(200, json={"id": "864"})
+            if r.url.params["tag_id"] == "864":
+                assert "after_cursor" not in r.url.params
+                return httpx.Response(200, json={"events": [tennis_event]})
             assert r.url.params["tag_id"] == "100780"
             page = (
                 {"events": [second]}
@@ -114,8 +194,27 @@ def test_pagination_discovery(fixture_json):
             return httpx.Response(200, json=page)
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            assert len(await Polymarket().discover(client)) == 8
-        assert paths.count("/events/keyset") == 2
+            catalog = await Polymarket().discover(client)
+            assert len(catalog) == 10 and catalog["111"].event.sport == "tennis"
+        assert paths.count("/events/keyset") == 3
+
+    asyncio.run(case())
+
+
+def test_tennis_discovery_failure_keeps_previous_books(fixture_json, tennis_event):
+    async def case():
+        poly = Polymarket()
+        poly.tags = {"tennis": 864, "cs2": 100780}
+        poly.catalog = instruments(tennis_event)
+
+        def handler(request):
+            if request.url.params["tag_id"] == "864":
+                return httpx.Response(503)
+            return httpx.Response(200, json={"events": [fixture_json("gamma")[0]]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            catalog = await poly.discover(client)
+            assert len(catalog) == 6 and catalog["111"] == poly.catalog["111"]
 
     asyncio.run(case())
 

@@ -16,12 +16,13 @@ from websockets.asyncio.client import connect
 
 from collectors.base import Sink, error_text, retry_delay
 from core.models import Event, Market, Quote, Update, now_ms, timestamp
-from core.normalization import team
+from core.normalization import team, tennis_name
 
 GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 WS = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
 log = logging.getLogger("scanner.polymarket")
+TENNIS_LEAGUES = {"tennis", "atp", "wta", "itf", "utr", "atp-doubles", "wta-doubles"}
 
 
 @dataclass(frozen=True)
@@ -36,9 +37,13 @@ def array(value: list | str) -> list:
 
 
 def instruments(raw: dict) -> dict[str, Instrument]:
-    sport = (raw.get("sport") or {}).get("sport")
-    tags = {t.get("slug") for t in raw.get("tags", [])}
-    if sport != "cs2" and (sport or "counter-strike-2" not in tags):
+    league = (raw.get("sport") or {}).get("sport")
+    tags = {t.get("slug") for t in raw.get("tags") or []}
+    if league == "cs2" or (not league and "counter-strike-2" in tags):
+        sport = "cs2"
+    elif league in TENNIS_LEAGUES or (not league and "tennis" in tags):
+        sport = "tennis"
+    else:
         return {}
     if raw.get("ended") or raw.get("closed") or raw.get("archived"):
         return {}
@@ -47,20 +52,28 @@ def instruments(raw: dict) -> dict[str, Instrument]:
         return {}
     teams = sorted(teams, key=lambda x: x.get("ordering") == "away")
     names = [entry["name"] for entry in teams]
+    normalize = tennis_name if sport == "tennis" else team
+    normalized = [normalize(name) for name in names]
     meta = raw.get("eventMetadata") or {}
     tournament = " ".join(str(meta[k]) for k in ("league", "serie", "tournament") if meta.get(k))
-    bo = re.search(r"\bBO\s*([135])\b", raw.get("title", ""), re.IGNORECASE)
+    if sport == "tennis":
+        tournament = tournament or raw.get("title", "").rpartition(":")[0] or (league or "tennis").upper()
+    bo = re.search(r"\bBO\s*([135])\b", raw.get("title", ""), re.IGNORECASE) if sport == "cs2" else None
     result = {}
     for market in raw.get("markets", []):
         if not (market.get("active") and market.get("acceptingOrders") and market.get("enableOrderBook")):
             continue
         if market.get("closed") or market.get("archived"):
             continue
-        label = market.get("groupItemTitle", "")
-        if market.get("sportsMarketType") == "moneyline" and label.casefold() == "match winner":
+        label = (market.get("groupItemTitle") or "").strip().casefold()
+        if market.get("sportsMarketType") == "moneyline" and (
+            label == "match winner" or (sport == "tennis" and not label)
+        ):
             number = 0
-        elif market.get("sportsMarketType") == "child_moneyline" and (
-            m := re.fullmatch(r"Map ([1-5]) Winner", label, re.IGNORECASE)
+        elif (
+            sport == "cs2"
+            and market.get("sportsMarketType") == "child_moneyline"
+            and (m := re.fullmatch(r"Map ([1-5]) Winner", label, re.IGNORECASE))
         ):
             number = int(m[1])
         else:
@@ -68,6 +81,7 @@ def instruments(raw: dict) -> dict[str, Instrument]:
         try:
             event = Event(
                 source="polymarket",
+                sport=sport,
                 external_id=str(raw["id"]),
                 home=names[0],
                 away=names[1],
@@ -78,10 +92,12 @@ def instruments(raw: dict) -> dict[str, Instrument]:
             )
             version = market.get("version") or raw.get("version")
             ids = array(market.get("positionIds") if version == "v2" else market.get("clobTokenIds"))
-            outcomes = [team(o) for o in array(market["outcomes"])]
-            if len(ids) != 2 or len(set(ids)) != 2 or set(outcomes) != set(map(team, names)):
+            outcomes = [normalize(o) for o in array(market["outcomes"])]
+            if len(ids) != 2 or len(set(ids)) != 2 or len(outcomes) != 2 or len(set(outcomes)) != 2:
                 continue
-            ordered = tuple(str(ids[outcomes.index(team(name))]) for name in names)
+            if set(outcomes) != set(normalized):
+                continue
+            ordered = tuple(str(ids[outcomes.index(name)]) for name in normalized)
             terms = market.get("description") or ""
             digest = hashlib.sha256(terms.encode()).hexdigest()[:20]
             fee = market.get("feeSchedule") or {}
@@ -181,16 +197,43 @@ class Polymarket:
         self.healthy_streams: set[int] = set()
         self.stream_keys: set[str] = set()
         self.stream_tasks: list[asyncio.Task] = []
-        self.tag: int | None = None
+        self.tags: dict[str, int] = {}
         self.ended: set[str] = set()
 
     async def discover(self, client: httpx.AsyncClient) -> dict[str, Instrument]:
-        if not self.tag:
-            sports = (await client.get(f"{GAMMA}/sports")).raise_for_status().json()
-            self.tag = int(next(s["primaryTagId"] for s in sports if s.get("sport") == "cs2"))
+        sports = ("cs2", "tennis")
+        results = await asyncio.gather(
+            *(self._discover_sport(client, sport) for sport in sports), return_exceptions=True
+        )
+        found, ended = {}, set()
+        for sport, result in zip(sports, results):
+            if isinstance(result, BaseException):
+                if not isinstance(result, Exception) or all(isinstance(r, Exception) for r in results):
+                    raise result
+                # A failed page must not retire an entire sport's existing subscriptions.
+                log.warning("Gamma %s discovery failed: %s", sport, error_text(result))
+                found.update({k: v for k, v in self.catalog.items() if v.event.sport == sport})
+                continue
+            catalog, finished = result
+            found.update(catalog)
+            ended.update(finished)
+        self.ended = ended
+        return found
+
+    async def _discover_sport(
+        self, client: httpx.AsyncClient, sport: str
+    ) -> tuple[dict[str, Instrument], set[str]]:
+        if sport not in self.tags:
+            if sport == "cs2":
+                sports = (await client.get(f"{GAMMA}/sports")).raise_for_status().json()
+                self.tags[sport] = int(next(s["primaryTagId"] for s in sports if s.get("sport") == sport))
+            else:
+                # ATP, WTA, ITF and UTR have distinct primary tags but share the tennis tag.
+                tag = (await client.get(f"{GAMMA}/tags/slug/tennis")).raise_for_status().json()
+                self.tags[sport] = int(tag["id"])
         since = datetime.now(timezone.utc) - timedelta(hours=12)
         params = {
-            "tag_id": self.tag,
+            "tag_id": self.tags[sport],
             "closed": "false",
             "limit": 50,
             "start_time_min": since.isoformat(),
@@ -206,8 +249,7 @@ class Polymarket:
                 found.update(instruments(raw))
             cursor = page.get("next_cursor")
             if not cursor:
-                self.ended = ended
-                return found
+                return found, ended
             if cursor in seen:
                 raise ValueError("Gamma returned repeated cursor")
             seen.add(cursor)

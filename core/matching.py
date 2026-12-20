@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from rapidfuzz import fuzz
 
 from core.models import Event
-from core.normalization import clean, team
+from core.normalization import clean, team, tennis_name
 
 
 @dataclass(frozen=True)
@@ -20,8 +20,9 @@ def match(a: Event, b: Event) -> Match:
     delta = abs(a.start_ms - b.start_ms) / 60_000
     if delta > 120 or (a.best_of and b.best_of and a.best_of != b.best_of):
         return Match(0, False, False)
-    names = (team(a.home), team(a.away))
-    other = (team(b.home), team(b.away))
+    normalize = tennis_name if a.sport == "tennis" else team
+    names = (normalize(a.home), normalize(a.away))
+    other = (normalize(b.home), normalize(b.away))
 
     # Keep both team comparisons strong, including the weaker of the pair.
     def alignment(pair: tuple[str, str]) -> float:
@@ -40,6 +41,12 @@ def match(a: Event, b: Event) -> Match:
         if a.tournament and b.tournament
         else 65
     )
+    if a.sport == "tennis" and names == ordered:
+        # Gamma often gives only "UTR" or "W50 Punta Cana". API-SPORT adds
+        # the tour, location, edition and division to that same tournament.
+        left, right = (tennis_name(t).removeprefix("itf ") for t in (a.tournament, b.tournament))
+        if left and right and (left.startswith(right + " ") or right.startswith(left + " ")):
+            tour = max(tour, 80)
     score = round(0.82 * similarity + 0.1 * (100 - delta * 100 / 120) + 0.08 * tour, 1)
     auto = same_division and similarity >= 92 and delta <= 30 and tour >= 48 and abs(direct - reverse) >= 15
     return Match(score, flipped, auto and score >= 91)

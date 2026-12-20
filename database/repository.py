@@ -205,9 +205,21 @@ class Repository:
         )
         if record:
             event = Event.model_validate_json(record[0])
+            tournament = event.tournament
+            if event.sport == "tennis" and event.source == "polymarket":
+                # Preserve the location and edition of matches Gamma labels simply "UTR".
+                detail = self.one(
+                    """SELECT json_extract(s.payload,'$.tournament') AS name FROM source_events s
+                    JOIN event_mappings m ON m.source_event_id=s.id
+                    WHERE m.event_id=? AND s.listed=1 AND s.source!='polymarket'
+                    ORDER BY length(name) DESC,s.id LIMIT 1""",
+                    (canonical,),
+                )
+                if detail and detail["name"] and len(detail["name"]) > len(tournament):
+                    tournament = detail["name"]
             self.db.execute(
                 "UPDATE events SET start_ms=?,status=?,best_of=coalesce(?,best_of),tournament_id=?,sport=? WHERE id=?",
-                (event.start_ms, event.status, event.best_of, self._tournament(event.tournament), event.sport, canonical),
+                (event.start_ms, event.status, event.best_of, self._tournament(tournament), event.sport, canonical),
             )
 
     def review(self, review_id: int, approve: bool) -> None:

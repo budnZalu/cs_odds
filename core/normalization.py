@@ -19,3 +19,8 @@ def clean(text: str) -> str:
 def team(text: str) -> str:
     name = clean(text)
     return ALIASES.get(name, name)
+
+
+def tennis_name(text: str) -> str:
+    # The feeds use both accented and ASCII spellings of the same player.
+    return clean("".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)))
